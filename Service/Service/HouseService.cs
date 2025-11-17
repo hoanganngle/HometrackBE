@@ -1,7 +1,4 @@
-﻿using BusinessObject.DTO.Floor;
-using BusinessObject.DTO.House;
-using BusinessObject.DTO.Room;
-using BusinessObject.DTO.RoomItem;
+﻿using BusinessObject.DTO.House;
 using BusinessObject.Models;
 using Repo.IRepository;
 using Service.IService;
@@ -25,116 +22,16 @@ namespace Service.Service
 
         public async Task<IEnumerable<HouseResponseDto>> GetByUserIdAsync(Guid userId)
         {
-            // Gọi repository đã Include đầy đủ Floors → Rooms → RoomItemInRooms → RoomItem
             var houses = await _houseRepository.GetByUserIdAsync(userId);
-
-            if (houses == null || !houses.Any())
-                return new List<HouseResponseDto>();
-
-            return houses.Select(h => new HouseResponseDto
-            {
-                HouseId = h.HouseId,
-                Name = h.Name,
-                UserId = h.UserId,
-                CreatedAt = h.CreatedAt,
-                UpdatedAt = h.UpdatedAt,
-                image = h.Image,
-                Floors = (h.Floors ?? Enumerable.Empty<Floor>())
-                    .OrderBy(f => f.Level)
-                    .Select(f => new FloorDto
-                    {
-                        FloorId = f.FloorId,
-                        HouseId = f.HouseId,
-                        Level = f.Level,
-                        Name = f.Name,
-                        CreatedAt = f.CreatedAt,
-                        UpdatedAt = f.UpdatedAt,
-
-                        Rooms = (f.Rooms ?? Enumerable.Empty<Room>())
-                            .Select(r => new RoomDto
-                            {
-                                RoomId = r.RoomId,
-                                Name = r.Name,
-                                Type = r.Type,
-
-                                Items = (r.RoomItemPlacements ?? Enumerable.Empty<RoomItemInRoom>())
-                                    .Select(ri => new RoomItemInRoomDto
-                                    {
-                                        RoomItemId = ri.RoomItemId,
-                                        RoomId = ri.RoomId,
-                                        X = ri.X,
-                                        Y = ri.Y,
-
-                                        // Danh sách RoomItem con (nếu cần list)
-                                        ListItem = ri.RoomItem == null
-                                            ? new List<RoomItemDto>()
-                                            : new List<RoomItemDto>
-                                            {
-                                        new RoomItemDto
-                                        {
-                                            RoomItemId = ri.RoomItem.RoomItemId,
-                                            Item = ri.RoomItem.Item,
-                                            SubName = ri.RoomItem.SubName,
-                                            RoomType = ri.RoomItem.RoomType,
-                                            DefaultX = ri.RoomItem.DefaultX,
-                                            DefaultY = ri.RoomItem.DefaultY
-                                        }
-                                            }
-                                    }).ToList()
-                            }).ToList()
-                    }).ToList()
-            }).ToList();
+            return houses.Any()
+                ? houses.Select(MapToResponse)
+                : new List<HouseResponseDto>();
         }
-
 
         public async Task<HouseResponseDto?> GetByIdAsync(Guid id)
         {
             var house = await _houseRepository.GetByIdAsync(id);
-            if (house == null) return null;
-
-            return new HouseResponseDto
-            {
-                HouseId = house.HouseId,
-                Name = house.Name,
-                CreatedAt = house.CreatedAt,
-                image = house.Image,
-                Floors = house.Floors.Select(f => new FloorDto
-                {
-                    FloorId = f.FloorId,
-                    Name = f.Name,
-                    Level = f.Level,
-                    Rooms = f.Rooms.Select(r => new RoomDto
-                    {
-                        RoomId = r.RoomId,
-                        Name = r.Name,
-                        Type = r.Type,
-                        Items = r.RoomItemPlacements.Select(ri => new RoomItemInRoomDto
-                        {
-                            RoomItemId = ri.RoomItemId,
-                            RoomId = ri.RoomId,
-                            
-                            X = ri.X,
-                            Y = ri.Y,
-
-                            // 🔹 Map danh sách RoomItem con (ví dụ: tất cả vật phẩm liên quan)
-                            ListItem = ri.RoomItem == null
-                                ? new List<RoomItemDto>()
-                                : new List<RoomItemDto>
-                                {
-                    new RoomItemDto
-                    {
-                        RoomItemId = ri.RoomItem.RoomItemId,
-                        Item = ri.RoomItem.Item,
-                        SubName = ri.RoomItem.SubName,
-                        RoomType = ri.RoomItem.RoomType,
-                        DefaultX = ri.RoomItem.DefaultX,
-                        DefaultY = ri.RoomItem.DefaultY
-                    }
-                                }
-                        }).ToList()
-                    }).ToList()
-                }).ToList()
-            };
+            return house == null ? null : MapToResponse(house);
         }
 
         public async Task<HouseResponseDto> CreateAsync(Guid userId, HouseRequestDto dto)
@@ -145,7 +42,6 @@ namespace Service.Service
                 UserId = userId,
                 Name = dto.Name,
                 CreatedAt = now,
-                Image = dto.image,
                 UpdatedAt = null
             };
 

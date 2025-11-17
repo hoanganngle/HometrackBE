@@ -1,5 +1,4 @@
-﻿using BusinessObject.DTO.RoomItem;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -11,11 +10,7 @@ namespace BusinessObject.DTO.Room
     {
         public Guid RoomId { get; set; }
         public Guid FloorId { get; set; }
-        public string Name { get; set; }
-        public string Type { get; set; }
-        public DateTime CreatedAt { get; set; }
-        public DateTime? UpdatedAt { get; set; }
-
-        public List<RoomItemInRoomDto> Items { get; set; } = new();
+        public string Name { get; set; } = default!;
+        public string? Type { get; set; }
     }
 }

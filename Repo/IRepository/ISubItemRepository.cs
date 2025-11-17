@@ -11,24 +11,17 @@ namespace Repo.IRepository
 {
     public interface ISubItemRepository
     {
-        Task<List<SubItem>> ListInPlacementAsync(Guid roomId, Guid roomItemId);
+        Task<SubItem?> GetByIdAsync(Guid id);
+        Task<List<SubItem>> GetAllAsync();
+        Task<List<SubItem>> GetByTypeAsync(string subItemType);
+        Task<SubItem> AddAsync(SubItem entity);
+        Task UpdateAsync(SubItem entity);
+        Task DeleteAsync(SubItem entity);
+        Task<bool> ExistsAsync(Guid id);
 
-        Task<RoomItemInRoom> GetPlacementAsync(Guid roomId, Guid roomItemId);
-
-        Task<bool> RoomItemExistsAsync(Guid roomItemId);
-        Task<bool> IsRoomItemPlacedSomewhereAsync(Guid roomItemId);
-
-        Task<SubItem> GetSubItemAsync(Guid subItemId, Guid roomId, Guid roomItemId);
-
-        Task AddSubItemAsync(SubItem subItem);
-
-        Task<SubItem> UpdateAsync(Guid subItemId, UpdateSubItemDto dto);
-
-        Task RemoveInPlacementAsync(Guid roomId, Guid roomItemId, List<Guid> subItemIds);
-
-        Task ReorderAsync(Guid roomId, Guid roomItemId, List<Guid> orderedSubItemIds);
-
-        Task SaveChangesAsync();
+        // check xem SubItem đang được dùng ở SubItemInRoom hay chưa
+        Task<bool> IsInUseAsync(Guid id);
     }
+
 
 }

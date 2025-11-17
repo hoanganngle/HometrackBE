@@ -9,7 +9,5 @@ namespace BusinessObject.DTO.House
     public class HouseRequestDto
     {
         public string Name { get; set; }
-
-        public string? image {  get; set; }
     }
 }

@@ -132,20 +132,28 @@ builder.Services.AddScoped<IRoomItemRepository, RoomItemRepository>();
 builder.Services.AddScoped<IRoomItemService, RoomItemService>();
 builder.Services.AddScoped<ISubItemRepository, SubItemRepository>();
 builder.Services.AddScoped<ISubItemService, SubItemService>();
-builder.Services.AddScoped<IRoomPlacementRepository, RoomPlacementRepository>();
-builder.Services.AddScoped<IRoomPlacementService, RoomPlacementService>();
 builder.Services.AddScoped<IChatHistoryRepository, ChatHistoryRepository>();
 builder.Services.AddScoped<IChatSessionRepository, ChatSessionRepository>();
+builder.Services.AddScoped<IRoomItemPartRepository, RoomItemPartRepository>();
+builder.Services.AddScoped<IRoomItemPartService, RoomItemPartService>();
+
+builder.Services.AddScoped<IRoomItemPartInRoomRepository, RoomItemPartInRoomRepository>();
+builder.Services.AddScoped<IRoomItemPartInRoomService, RoomItemPartInRoomService>();
+builder.Services.AddScoped<IRoomItemInRoomRepository, RoomItemInRoomRepository>();
+builder.Services.AddScoped<IRoomItemInRoomService, RoomItemInRoomService>();
+
+builder.Services.AddScoped<ISubItemInRoomRepository, SubItemInRoomRepository>();
+builder.Services.AddScoped<ISubItemInRoomService, SubItemInRoomService>();
 
 
-builder.Services.AddHttpContextAccessor();
-
-
+// Options
 builder.Services.Configure<GeminiOptions>(builder.Configuration.GetSection("Gemini"));
 
 
+// Hạ tầng (client) + Service ứng dụng
 builder.Services.AddScoped<IGeminiClient, GeminiClient>();
 builder.Services.AddScoped<IChatService, ChatService>();
+builder.Services.AddHttpContextAccessor();
 
 
 builder.Services.AddHostedService<MidnightRunner>();

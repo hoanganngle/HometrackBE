@@ -20,33 +20,14 @@ namespace Repo.Repository
         }
 
         public async Task<IEnumerable<Floor>> GetByHouseIdAsync(Guid houseId)
-        {
-            return await _context.Floors
+            => await _context.Floors
                 .Where(f => f.HouseId == houseId)
                 .Include(f => f.House)
-                .Include(f => f.Rooms)
-                    .ThenInclude(r => r.RoomItemPlacements) // lấy các vật phẩm trong Room
-                        .ThenInclude(ri => ri.RoomItem)  // lấy chi tiết RoomItem
-                .OrderBy(f => f.Level)
-                .AsSplitQuery() // tránh join nặng khi có nhiều tầng và phòng
-                .AsNoTracking()
                 .ToListAsync();
-        }
-
 
         public async Task<Floor?> GetByIdAsync(Guid id)
-        {
-            return await _context.Floors
-                .Include(f => f.House) // load thông tin House
-                .Include(f => f.Rooms)
-                    .ThenInclude(r => r.RoomItemPlacements) // load danh sách vật phẩm trong Room
-                        .ThenInclude(ri => ri.RoomItem)  // load chi tiết RoomItem
-                .AsSplitQuery()         // tránh join nặng khi có nhiều include
-                .AsNoTracking()
+            => await _context.Floors.Include(f => f.House)
                 .FirstOrDefaultAsync(f => f.FloorId == id);
-        }
-
-
 
         public async Task AddAsync(Floor floor)
         {

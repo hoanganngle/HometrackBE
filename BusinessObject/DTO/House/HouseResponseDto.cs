@@ -1,5 +1,4 @@
-﻿using BusinessObject.DTO.Floor;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -14,10 +13,5 @@ namespace BusinessObject.DTO.House
         public Guid UserId { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime? UpdatedAt { get; set; }
-
-        public string? image {  get; set; }
-
-        // NEW: kèm danh sách Floor của House
-        public List<FloorDto> Floors { get; set; } = new();
     }
 }

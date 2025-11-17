@@ -1,5 +1,4 @@
-﻿using BusinessObject.DTO.Room;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -15,9 +14,5 @@ namespace BusinessObject.DTO.Floor
         public string Name { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime? UpdatedAt { get; set; }
-
-        public string HouseName { get; set; }
-
-        public List<RoomDto> Rooms { get; set; } = new();
     }
 }

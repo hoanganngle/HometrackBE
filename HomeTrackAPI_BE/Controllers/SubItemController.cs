@@ -3,67 +3,81 @@ using BusinessObject.DTO.SubItem;
 using BusinessObject.Models;
 using Microsoft.AspNetCore.Mvc;
 using Service.IService;
-using Service.Service;
 
 namespace HomeTrackAPI_BE.Controllers
 {
     [ApiController]
-    [Route("api")]
+    [Route("api/[controller]")]
     public class SubItemsController : ControllerBase
     {
-        private readonly IRoomService _service;
+        private readonly ISubItemService _service;
 
-        private readonly IRoomItemService _roomItemService;
-        private readonly IRoomPlacementService _roomPlacementService;
-        private readonly ISubItemService _subItemService;
-
-        public SubItemsController(
-            IRoomService service,
-            IRoomItemService roomItemService,
-            IRoomPlacementService roomPlacementService,
-            ISubItemService subItemService
-        )
+        public SubItemsController(ISubItemService service)
         {
             _service = service;
-            _roomItemService = roomItemService;
-            _roomPlacementService = roomPlacementService;
-            _subItemService = subItemService;
         }
 
-        [HttpGet("{roomId:guid}/items/{roomItemId:guid}/subitems")]
-        public Task<List<object>> GetSubItems(Guid roomId, Guid roomItemId)
+        // GET api/subitems?type=xxx
+        [HttpGet]
+        public async Task<IActionResult> GetAll([FromQuery(Name = "type")] string? subItemType)
         {
-            return _subItemService.ListInPlacementAsync(roomId, roomItemId);
+            var list = await _service.GetAllAsync(subItemType);
+            return Ok(list);
         }
 
-        [HttpPost("{roomId:guid}/items/{roomItemId:guid}/subitems")]
-        public async Task<IActionResult> CreateOrLink(
-            Guid roomId,
-            Guid roomItemId,
-            [FromBody] List<LinkOrCreateSubItemDto> list)
+        // GET api/subitems/{id}
+        [HttpGet("{id:guid}")]
+        public async Task<IActionResult> GetById(Guid id)
         {
-            if (list == null || list.Count == 0)
-                return BadRequest("Body must contain at least 1 sub item.");
-
-            // lấy từ body luôn (ưu tiên từng item, nhưng có cái default ở đây)
-            var first = list.First();
-            var houseId = first.HouseId;
-            var floorId = first.FloorId;
-            var subItemType = first.SubItemType; // NEW: default type
-            var color = first.corlor;
-            var description = first.description;
-
-            var result = await _subItemService.CreateOrLinkAsync(
-                roomId,
-                roomItemId,
-                list,
-                houseId,
-                floorId,
-                subItemType
-            );
-
-            return Ok(result);
+            var dto = await _service.GetByIdAsync(id);
+            if (dto == null) return NotFound();
+            return Ok(dto);
         }
 
+        // POST api/subitems
+        [HttpPost]
+        public async Task<IActionResult> Create([FromBody] CreateSubItemRequest request)
+        {
+            if (!ModelState.IsValid) return BadRequest(ModelState);
+
+            try
+            {
+                var dto = await _service.CreateAsync(request);
+                return CreatedAtAction(nameof(GetById),
+                    new { id = dto.SubItemId }, dto);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        // PUT api/subitems/{id}
+        [HttpPut("{id:guid}")]
+        public async Task<IActionResult> Update(Guid id, [FromBody] UpdateSubItemRequest request)
+        {
+            if (!ModelState.IsValid) return BadRequest(ModelState);
+
+            var dto = await _service.UpdateAsync(id, request);
+            if (dto == null) return NotFound();
+            return Ok(dto);
+        }
+
+        // DELETE api/subitems/{id}
+        [HttpDelete("{id:guid}")]
+        public async Task<IActionResult> Delete(Guid id)
+        {
+            try
+            {
+                var ok = await _service.DeleteAsync(id);
+                if (!ok) return NotFound();
+                return NoContent();
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
     }
+
 }

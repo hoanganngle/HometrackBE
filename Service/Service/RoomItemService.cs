@@ -1,5 +1,6 @@
 ﻿using BusinessObject.DTO.RoomItem;
 using BusinessObject.Models;
+using DataAccess;
 using Repo.IRepository;
 using Service.Exceptions;
 using Service.IService;
@@ -13,108 +14,115 @@ namespace Service.Service
 {
     public class RoomItemService : IRoomItemService
     {
-        private readonly IRoomItemRepository _repo;
-        public RoomItemService(IRoomItemRepository repo) { _repo = repo; }
+        private readonly IRoomItemRepository _roomItemRepo;
 
-        public Task<RoomItem> GetAsync(Guid id) { return _repo.GetByIdAsync(id); }
-
-        public Task<List<RoomItemListItemDto>> ListCatalogAsync()
+        public RoomItemService(IRoomItemRepository roomItemRepo)
         {
-            // Trả defaultX/Y
-            return _repo.ListAllAsync().ContinueWith(t =>
-            {
-                var list = new List<RoomItemListItemDto>();
-                if (t.Result != null)
-                {
-                    foreach (var x in t.Result)
-                    {
-                        list.Add(new RoomItemListItemDto
-                        {
-                            Id = x.RoomItemId,
-                            RoomType = x.RoomType,
-                            Name = x.Item,
-                            X = x.DefaultX,
-                            Y = x.DefaultY
-                        });
-                    }
-                }
-                return list;
-            });
+            _roomItemRepo = roomItemRepo;
         }
 
-        public Task<List<RoomItemListItemDto>> ListInRoomAsync(Guid roomId)
+        private static RoomItemDto MapToDto(RoomItem e) => new RoomItemDto
         {
-            return _repo.ListInRoomAsync(roomId);
+            RoomItemId = e.RoomItemId,
+            Item = e.Item,
+            SubName = e.SubName,
+            RoomType = e.RoomType,
+            DefaultX = e.DefaultX,
+            DefaultY = e.DefaultY
+        };
+
+        public async Task<List<RoomItemDto>> GetAllAsync()
+        {
+            var list = await _roomItemRepo.GetAllAsync();
+            return list.Select(MapToDto).ToList();
         }
 
-        public async Task<List<RoomItem>> CreateAsync(IEnumerable<AddRoomItemRequest> reqs)
+        public async Task<RoomItemDto?> GetByIdAsync(Guid id)
         {
-            var list = reqs.Select(r => new RoomItem
+            var entity = await _roomItemRepo.GetByIdAsync(id);
+            return entity == null ? null : MapToDto(entity);
+        }
+
+        public async Task<RoomItemDto> CreateAsync(CreateRoomItemRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request.Item))
+                throw new ArgumentException("Item is required", nameof(request.Item));
+
+            var entity = new RoomItem
             {
-                Item = r.Name,
-                SubName = r.SubName,
-                RoomType = r.RoomType,
-                DefaultX = r.X,
-                DefaultY = r.Y,
+                Item = request.Item.Trim(),
+                SubName = request.SubName,
+                RoomType = request.RoomType,
+                DefaultX = request.DefaultX,
+                DefaultY = request.DefaultY,
                 CreatedAt = DateTime.UtcNow
-            }).ToList();
+            };
 
-            // gọi đúng hàm add list
-            return await _repo.AddAsync(list);
+            entity = await _roomItemRepo.AddAsync(entity);
+            return MapToDto(entity);
         }
 
-        public async Task<RoomItem> UpdateAsync(Guid id, UpdateRoomItemRequest dto)
+        public async Task<RoomItemDto?> UpdateAsync(Guid id, UpdateRoomItemRequest request)
         {
-            var entity = await _repo.GetByIdAsync(id);
+            var entity = await _roomItemRepo.GetByIdAsync(id);
             if (entity == null) return null;
 
-            var changed = false;
+            if (!string.IsNullOrWhiteSpace(request.Item))
+                entity.Item = request.Item.Trim();
 
-            if (dto.Name != null)
-            {
-                if (!string.IsNullOrWhiteSpace(dto.Name))
-                    entity.Item = dto.Name.Trim();
+            if (request.SubName != null)
+                entity.SubName = request.SubName;
 
-                changed = true;
-            }
+            if (request.RoomType != null)
+                entity.RoomType = request.RoomType;
 
-            if (dto.SubName != null)
-            {
-                entity.SubName = dto.SubName; 
-                changed = true;
-            }
+            if (request.DefaultX.HasValue)
+                entity.DefaultX = request.DefaultX;
 
-            if (dto.RoomType != null)
-            {
-                if (!string.IsNullOrWhiteSpace(dto.RoomType))
-                    entity.RoomType = dto.RoomType.Trim();
-
-                changed = true;
-            }
-
-            if (dto.X.HasValue)
-            {
-                entity.DefaultX = dto.X;
-                changed = true;
-            }
-
-            if (dto.Y.HasValue)
-            {
-                entity.DefaultY = dto.Y;
-                changed = true;
-            }
-
-            if (!changed)
-            {
-                return entity;
-            }
+            if (request.DefaultY.HasValue)
+                entity.DefaultY = request.DefaultY;
 
             entity.UpdatedAt = DateTime.UtcNow;
-            return await _repo.UpdateAsync(entity);
+
+            await _roomItemRepo.UpdateAsync(entity);
+            return MapToDto(entity);
         }
 
+        public async Task<bool> DeleteAsync(Guid id)
+        {
+            var entity = await _roomItemRepo.GetByIdAsync(id);
+            if (entity == null) return false;
 
+            // call repo để check đang dùng
+            var inUse = await _roomItemRepo.IsInUseAsync(id);
+            if (inUse)
+            {
+                throw new InvalidOperationException(
+                    "RoomItem đang được sử dụng trong Room, không thể xoá.");
+            }
 
-        public Task<bool> DeleteAsync(Guid id) { return _repo.DeleteAsync(id); }
+            await _roomItemRepo.DeleteAsync(entity);
+            return true;
+        }
+
+        public async Task<List<RoomItemDto>> CreateManyAsync(IEnumerable<CreateRoomItemRequest> requests)
+        {
+            if (requests == null)
+                throw new ArgumentNullException(nameof(requests));
+
+            var result = new List<RoomItemDto>();
+
+            // Tận dụng lại logic CreateAsync cho từng phần tử
+            foreach (var req in requests)
+            {
+                // Tuỳ bạn: có thể skip null, hoặc throw
+                if (req == null) continue;
+
+                var dto = await CreateAsync(req);
+                result.Add(dto);
+            }
+
+            return result;
+        }
     }
 }

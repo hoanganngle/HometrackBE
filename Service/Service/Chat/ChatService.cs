@@ -11,7 +11,10 @@ namespace Service.Service.Chat
         private readonly IGeminiClient _gemini;
         private readonly IChatHistoryRepository _chatRepo;
         private readonly IChatSessionRepository _sessionRepo;
-        private readonly IRoomPlacementRepository _placementRepo;
+
+        // NEW: thay IRoomPlacementRepository bằng 2 repo đúng diagram
+        private readonly IRoomRepository _roomRepo;
+        private readonly IRoomItemInRoomRepository _roomItemInRoomRepo;
 
         private const string AssistantUserId = "ChatAI";
 
@@ -19,12 +22,14 @@ namespace Service.Service.Chat
             IGeminiClient gemini,
             IChatHistoryRepository chatRepo,
             IChatSessionRepository sessionRepo,
-            IRoomPlacementRepository placementRepo)
+            IRoomRepository roomRepo,
+            IRoomItemInRoomRepository roomItemInRoomRepo)
         {
             _gemini = gemini;
             _chatRepo = chatRepo;
             _sessionRepo = sessionRepo;
-            _placementRepo = placementRepo;
+            _roomRepo = roomRepo;
+            _roomItemInRoomRepo = roomItemInRoomRepo;
         }
 
         public async Task<QuickChatResponse> ChatAsync(
@@ -71,7 +76,6 @@ namespace Service.Service.Chat
             if (!ranToolMode)
             {
                 finalReply = await _gemini.GenerateAsync(req.SystemPrompt, req.Content, ct);
-                // một dòng, không xuống dòng
                 finalReply = finalReply
                     .Replace("\r\n", " ")
                     .Replace("\n", " ")
@@ -105,7 +109,7 @@ namespace Service.Service.Chat
             return new QuickChatResponse((finalReply + updatedSummary).Trim(), session.Id);
         }
 
-        // ===== Tool-mode: Arrange items =====
+        // ===== Tool-mode: Arrange items (update RoomItemInRoom) =====
 
         private async Task<(bool handled, string reply, string updatedSummary)>
             TryRunArrangeToolFlowAsync(Guid? userId, QuickChatRequest req, CancellationToken ct)
@@ -113,17 +117,21 @@ namespace Service.Service.Chat
             if (userId is null || string.IsNullOrWhiteSpace(req.Content))
                 return (false, "", "");
 
-            // Nhận diện intent cơ bản
+            // Nhận diện intent sắp xếp
             var text = req.Content.ToLowerInvariant();
-            if (!(text.Contains("sắp xếp") || text.Contains("bố trí") || text.Contains("dời") || text.Contains("arrange")))
+            if (!(text.Contains("sắp xếp")
+                  || text.Contains("bố trí")
+                  || text.Contains("dời")
+                  || text.Contains("di chuyển")
+                  || text.Contains("arrange")))
                 return (false, "", "");
 
-            // Lấy room thực (đừng trả Guid.Empty trong repo)
-            var roomId = await _placementRepo.GetDefaultRoomForUserAsync(userId.Value, ct);
-            if (roomId == Guid.Empty)
+            // Lấy phòng mặc định cho user từ RoomRepository
+            var roomId = await _roomRepo.GetDefaultRoomForUserAsync(userId.Value, ct);
+            if (roomId is null || roomId == Guid.Empty)
                 return (false, "Không xác định được phòng làm việc của bạn.", "");
 
-            // Khai báo tool schemas (nếu client thật cần)
+            // Khai báo tool cho LLM
             var tools = new object[]
             {
                 new {
@@ -158,7 +166,7 @@ Bạn là trợ lý sắp xếp đồ vật trong phòng.
 - Không tự tạo SQL. Mọi truy vấn/ghi DB sẽ do hệ thống thực thi.
 - Tọa độ (x,y) là số thực (decimal).";
 
-            // Bước 1: hỏi LLM muốn gọi tool gì
+            // Bước 1: hỏi LLM nó muốn dùng tool hay không
             LlmResponse resp;
             try
             {
@@ -171,7 +179,7 @@ Bạn là trợ lý sắp xếp đồ vật trong phòng.
 
             var updates = new List<RoomItemPositionDto>();
 
-            // Orchestrate tối đa 5 bước
+            // Orchestrate tối đa 5 vòng tool-call
             for (int step = 0; step < 5; step++)
             {
                 if (resp.ToolCalls == null || resp.ToolCalls.Count == 0)
@@ -183,52 +191,60 @@ Bạn là trợ lý sắp xếp đồ vật trong phòng.
                     {
                         case "get_items_in_room":
                             {
-                                var items = await _placementRepo.GetPlacementsAsync(roomId, ct);
-                                resp = await _gemini.ContinueWithToolResultAsync(systemPrompt, tools, call.Name, items, ct);
+                                var items = await _roomItemInRoomRepo.GetItemsInRoomAsync(roomId.Value, ct);
+                                resp = await _gemini.ContinueWithToolResultAsync(
+                                    systemPrompt, tools, call.Name, items, ct);
                                 break;
                             }
 
                         case "update_item_position":
                             {
-                                // Parse arguments an toàn
                                 var raw = call.Arguments.GetRawText();
                                 var args = JsonSerializer.Deserialize<UpdatePosArgs>(raw);
+
                                 if (args == null
                                     || string.IsNullOrWhiteSpace(args.roomId)
                                     || string.IsNullOrWhiteSpace(args.roomItemId))
                                 {
-                                    resp = await _gemini.ContinueWithToolResultAsync(systemPrompt, tools, call.Name,
+                                    resp = await _gemini.ContinueWithToolResultAsync(
+                                        systemPrompt, tools, call.Name,
                                         new { ok = false, error = "invalid_args" }, ct);
                                     break;
                                 }
 
-                                Guid argRoomId = Guid.TryParse(args.roomId, out var g1) ? g1 : Guid.Empty;
-                                Guid roomItemId = Guid.TryParse(args.roomItemId, out var g2) ? g2 : Guid.Empty;
-                                decimal x = args.x;
-                                decimal y = args.y;
+                                var argRoomId = Guid.TryParse(args.roomId, out var gRoom) ? gRoom : Guid.Empty;
+                                var roomItemId = Guid.TryParse(args.roomItemId, out var gItem) ? gItem : Guid.Empty;
+                                float x = args.x;
+                                float y = args.y;
 
-                                // Dùng roomId thực nếu tool gửi Guid.Empty / sai phòng
-                                var effectiveRoomId = argRoomId == Guid.Empty ? roomId : argRoomId;
+                                var effectiveRoomId = argRoomId == Guid.Empty ? roomId.Value : argRoomId;
                                 if (roomItemId == Guid.Empty)
                                 {
-                                    resp = await _gemini.ContinueWithToolResultAsync(systemPrompt, tools, call.Name,
+                                    resp = await _gemini.ContinueWithToolResultAsync(
+                                        systemPrompt, tools, call.Name,
                                         new { ok = false, error = "invalid_roomItemId" }, ct);
                                     break;
                                 }
 
-                                // CẬP NHẬT DB
-                                await _placementRepo.UpdatePositionAsync(effectiveRoomId, roomItemId, x, y, ct);
-                                updates.Add(new RoomItemPositionDto { RoomItemId = roomItemId, X = x, Y = y });
+                                // Cập nhật toạ độ trong bảng RoomItemInRoom (diagram mới)
+                                await _roomItemInRoomRepo.UpdatePositionAsync(effectiveRoomId, roomItemId, x, y, ct);
+                                updates.Add(new RoomItemPositionDto
+                                {
+                                    RoomItemId = roomItemId,
+                                    X = x,
+                                    Y = y
+                                });
 
-                                // Thông báo lại cho LLM
-                                resp = await _gemini.ContinueWithToolResultAsync(systemPrompt, tools, call.Name,
+                                resp = await _gemini.ContinueWithToolResultAsync(
+                                    systemPrompt, tools, call.Name,
                                     new { ok = true, roomId = effectiveRoomId, roomItemId, x, y }, ct);
                                 break;
                             }
 
                         default:
                             {
-                                resp = await _gemini.ContinueWithToolResultAsync(systemPrompt, tools, call.Name,
+                                resp = await _gemini.ContinueWithToolResultAsync(
+                                    systemPrompt, tools, call.Name,
                                     new { error = "unknown_tool" }, ct);
                                 break;
                             }
@@ -236,19 +252,19 @@ Bạn là trợ lý sắp xếp đồ vật trong phòng.
                 }
             }
 
-            // Chuẩn hóa reply: một dòng
+            // Chuẩn hoá reply: 1 dòng
             var replyText = (resp.Message ?? "Đã sắp xếp xong.")
-                .Replace("\r\n", " ").Replace("\n", " ").Replace("\r", " ").Trim();
+                .Replace("\r\n", " ")
+                .Replace("\n", " ")
+                .Replace("\r", " ")
+                .Trim();
 
-            // Tóm tắt cập nhật: một dòng
             var updatedSummary = updates.Count == 0
                 ? ""
                 : " Đã cập nhật vị trí: " + string.Join(", ",
                     updates.Select(u => $"{u.RoomItemId}→({u.X},{u.Y})"));
 
-            // Nếu repo bạn KHÔNG commit trong UpdatePositionAsync thì giữ dòng dưới;
-            // nếu đã commit trong repo thì có thể bỏ.
-            await _placementRepo.SaveChangesAsync(ct);
+            await _roomItemInRoomRepo.SaveChangesAsync(ct);
 
             return (true, replyText, updatedSummary);
         }
@@ -259,13 +275,13 @@ Bạn là trợ lý sắp xếp đồ vật trong phòng.
             return content.Length <= 50 ? content : content[..50] + "...";
         }
 
-        // Dùng để deserialize tool args
+        // Tool args
         private sealed class UpdatePosArgs
         {
             public string roomId { get; set; } = "";
             public string roomItemId { get; set; } = "";
-            public decimal x { get; set; }
-            public decimal y { get; set; }
+            public float x { get; set; }
+            public float y { get; set; }
         }
     }
 }

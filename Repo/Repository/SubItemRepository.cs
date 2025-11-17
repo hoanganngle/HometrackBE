@@ -14,106 +14,67 @@ namespace Repo.Repository
 {
     public class SubItemRepository : ISubItemRepository
     {
-        private readonly HomeTrackDBContext _db;
+        private readonly HomeTrackDBContext _context;
 
-        public SubItemRepository(HomeTrackDBContext db)
+        public SubItemRepository(HomeTrackDBContext context)
         {
-            _db = db;
+            _context = context;
         }
 
-        public Task<List<SubItem>> ListInPlacementAsync(Guid roomId, Guid roomItemId)
+        public async Task<SubItem?> GetByIdAsync(Guid id)
         {
-            return _db.SubItems
-                .Where(s => s.RoomId == roomId && s.RoomItemId == roomItemId)
-                .OrderBy(s => s.SortOrder)
-                .ThenBy(s => s.CreatedAt)
+            return await _context.SubItems
+                .FirstOrDefaultAsync(x => x.SubItemId == id);
+        }
+
+        public async Task<List<SubItem>> GetAllAsync()
+        {
+            return await _context.SubItems
+                .AsNoTracking()
+                .OrderBy(x => x.SortOrder)
+                .ThenBy(x => x.Name)
                 .ToListAsync();
         }
 
-        public Task<RoomItemInRoom> GetPlacementAsync(Guid roomId, Guid roomItemId)
+        public async Task<List<SubItem>> GetByTypeAsync(string subItemType)
         {
-            return _db.RoomItemInRooms
-                .FirstOrDefaultAsync(x => x.RoomId == roomId && x.RoomItemId == roomItemId);
-        }
-
-        public Task<bool> RoomItemExistsAsync(Guid roomItemId)
-        {
-            return _db.RoomItems.AnyAsync(x => x.RoomItemId == roomItemId);
-        }
-
-        public Task<bool> IsRoomItemPlacedSomewhereAsync(Guid roomItemId)
-        {
-            return _db.RoomItemInRooms.AnyAsync(x => x.RoomItemId == roomItemId);
-        }
-
-        public Task<SubItem> GetSubItemAsync(Guid subItemId, Guid roomId, Guid roomItemId)
-        {
-            return _db.SubItems
-                .FirstOrDefaultAsync(s =>
-                    s.SubItemId == subItemId &&
-                    s.RoomId == roomId &&
-                    s.RoomItemId == roomItemId);
-        }
-
-        public Task AddSubItemAsync(SubItem subItem)
-        {
-            _db.SubItems.Add(subItem);
-            return Task.CompletedTask;
-        }
-
-        public async Task<SubItem> UpdateAsync(Guid subItemId, UpdateSubItemDto dto)
-        {
-            var sub = await _db.SubItems.FirstOrDefaultAsync(s => s.SubItemId == subItemId);
-            if (sub == null) return null;
-
-            if (!string.IsNullOrWhiteSpace(dto.Name))
-                sub.Name = dto.Name.Trim();
-
-            if (dto.SortOrder.HasValue)
-                sub.SortOrder = dto.SortOrder.Value;
-
-            if (dto.ImageUri != null)
-                sub.ImageUri = dto.ImageUri;
-
-            sub.UpdatedAt = DateTime.UtcNow;
-
-            return sub;
-        }
-
-        public async Task RemoveInPlacementAsync(Guid roomId, Guid roomItemId, List<Guid> subItemIds)
-        {
-            var subs = await _db.SubItems
-                .Where(s => s.RoomId == roomId
-                         && s.RoomItemId == roomItemId
-                         && subItemIds.Contains(s.SubItemId))
+            return await _context.SubItems
+                .AsNoTracking()
+                .Where(x => x.SubItemType == subItemType)
+                .OrderBy(x => x.SortOrder)
+                .ThenBy(x => x.Name)
                 .ToListAsync();
-
-            _db.SubItems.RemoveRange(subs);
         }
 
-        public async Task ReorderAsync(Guid roomId, Guid roomItemId, List<Guid> orderedSubItemIds)
+        public async Task<SubItem> AddAsync(SubItem entity)
         {
-            // lấy toàn bộ subitem của placement này
-            var subs = await _db.SubItems
-                .Where(s => s.RoomId == roomId && s.RoomItemId == roomItemId)
-                .ToListAsync();
-
-            // map thứ tự mới
-            int order = 0;
-            foreach (var id in orderedSubItemIds)
-            {
-                var sub = subs.FirstOrDefault(x => x.SubItemId == id);
-                if (sub != null)
-                {
-                    sub.SortOrder = order++;
-                    sub.UpdatedAt = DateTime.UtcNow;
-                }
-            }
+            _context.SubItems.Add(entity);
+            await _context.SaveChangesAsync();
+            return entity;
         }
 
-        public Task SaveChangesAsync()
+        public async Task UpdateAsync(SubItem entity)
         {
-            return _db.SaveChangesAsync();
+            _context.SubItems.Update(entity);
+            await _context.SaveChangesAsync();
+        }
+
+        public async Task DeleteAsync(SubItem entity)
+        {
+            _context.SubItems.Remove(entity);
+            await _context.SaveChangesAsync();
+        }
+
+        public async Task<bool> ExistsAsync(Guid id)
+        {
+            return await _context.SubItems
+                .AnyAsync(x => x.SubItemId == id);
+        }
+
+        public async Task<bool> IsInUseAsync(Guid id)
+        {
+            return await _context.SubItemsInRoom
+                .AnyAsync(x => x.SubItemId == id);
         }
     }
 

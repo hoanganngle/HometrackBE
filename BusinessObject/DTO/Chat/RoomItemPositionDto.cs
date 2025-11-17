@@ -8,8 +8,8 @@ namespace BusinessObject.DTO.Chat
 {
     public class RoomItemPositionDto
     {
-        public Guid RoomItemId { get; set; }
-        public decimal X { get; set; }
-        public decimal Y { get; set; }
+        public Guid RoomItemId { get; set; }      // RoomItemId (template)
+        public float X { get; set; }
+        public float Y { get; set; }
     }
 }
