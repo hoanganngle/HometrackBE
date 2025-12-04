@@ -16,8 +16,8 @@ namespace BusinessObject.DTO.RoomItem
         public string? SubName { get; set; }
         public string? RoomType { get; set; }
 
-        public decimal? X { get; set; }
-        public decimal? Y { get; set; }
+        public float? X { get; set; }
+        public float? Y { get; set; }
 
         public List<RoomItemDto> ListItem { get; set; } = new();
     }

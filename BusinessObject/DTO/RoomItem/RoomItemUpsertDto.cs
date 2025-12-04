@@ -12,7 +12,7 @@ namespace BusinessObject.DTO.RoomItem
         public Guid ItemId { get; set; }
 
         // Toạ độ muốn đặt trong Room
-        public decimal? X { get; set; }
-        public decimal? Y { get; set; }
+        public float? X { get; set; }
+        public float? Y { get; set; }
     }
 }

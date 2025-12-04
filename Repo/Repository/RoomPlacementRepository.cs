@@ -168,7 +168,7 @@ namespace Repo.Repository
 
 
 
-        public async Task UpdatePositionAsync(Guid roomId, Guid roomItemId, decimal x, decimal y, CancellationToken ct = default)
+        public async Task UpdatePositionAsync(Guid roomId, Guid roomItemId, float x, float y, CancellationToken ct = default)
         {
             var placement = await _ctx.RoomItemInRooms
                 .FirstOrDefaultAsync(p => p.RoomId == roomId && p.RoomItemId == roomItemId, ct);

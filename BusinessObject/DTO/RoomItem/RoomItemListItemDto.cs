@@ -14,8 +14,8 @@ namespace BusinessObject.DTO.RoomItem
 
         public string SubName { get; set; }
 
-        public decimal? X { get; set; }
-        public decimal? Y { get; set; }
+        public float? X { get; set; }
+        public float? Y { get; set; }
     }
 
 }

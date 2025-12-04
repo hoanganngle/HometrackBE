@@ -19,7 +19,7 @@ namespace Repo.IRepository
 
         Task<List<RoomItemInRoomDto>> GetPlacementsAsync(Guid roomId, CancellationToken ct = default);
 
-        Task UpdatePositionAsync(Guid roomId, Guid roomItemId, decimal x, decimal y, CancellationToken ct = default);
+        Task UpdatePositionAsync(Guid roomId, Guid roomItemId, float x, float y, CancellationToken ct = default);
         Task SaveChangesAsync(CancellationToken ct = default); // nếu cần
 
     }
