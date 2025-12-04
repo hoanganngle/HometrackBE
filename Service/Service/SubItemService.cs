@@ -1,13 +1,17 @@
 ﻿using BusinessObject.DTO.RoomItem;
 using BusinessObject.DTO.SubItem;
 using BusinessObject.Models;
+using CloudinaryDotNet;
+using CloudinaryDotNet.Actions;
 using DataAccess;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Repo.IRepository;
 using Service.IService;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -15,113 +19,139 @@ namespace Service.Service
 {
     public class SubItemService : ISubItemService
     {
-        private readonly ISubItemRepository _subRepo;
+        private readonly ISubItemRepository _repo;
+        private readonly IConfiguration _configuration;
 
-        public SubItemService(ISubItemRepository subRepo)
+        public SubItemService(ISubItemRepository repo, IConfiguration configuration)
         {
-            _subRepo = subRepo;
+            _repo = repo;
+            _configuration = configuration;
         }
 
-        public Task<List<object>> ListInPlacementAsync(Guid roomId, Guid roomItemId)
+        private static SubItemDto Map(SubItem e) => new SubItemDto
         {
-            // Nếu bạn muốn trả object nhẹ, có thể map ở đây; còn không trả thẳng List<SubItem>
-            // để giữ đúng chữ ký cũ, mình convert sang object:
-            return _subRepo.ListInPlacementAsync(roomId, roomItemId)
-                           .ContinueWith(t => t.Result.ConvertAll(s => (object)new
-                           {
-                               s.SubItemId,
-                               s.Name,
-                               s.SortOrder,
-                               s.ImageUri,
-                               s.RoomId,
-                               s.RoomItemId
-                           }));
+            SubItemId = e.SubItemId,
+            SubItemType = e.SubItemType,
+            Name = e.Name,
+            ImageUrl = e.ImageUrl,
+            SortOrder = e.SortOrder,
+            Color = e.Color,
+            Description = e.Description
+        };
+
+        public async Task<List<SubItemDto>> GetAllAsync(string? subItemType = null)
+        {
+            List<SubItem> list;
+            if (!string.IsNullOrWhiteSpace(subItemType))
+                list = await _repo.GetByTypeAsync(subItemType);
+            else
+                list = await _repo.GetAllAsync();
+
+            return list.Select(Map).ToList();
         }
 
-        public async Task<List<SubItem>> CreateOrLinkAsync(
-                Guid roomId,
-                Guid roomItemId,
-                List<LinkOrCreateSubItemDto> list,
-                Guid? houseId,
-                Guid? floorId,
-                string? defaultSubItemType // có thể null
-            )
+        public async Task<SubItemDto?> GetByIdAsync(Guid id)
         {
-            // 1) kiểm tra placement
-            var placement = await _subRepo.GetPlacementAsync(roomId, roomItemId);
-            if (placement == null)
+            var entity = await _repo.GetByIdAsync(id);
+            return entity == null ? null : Map(entity);
+        }
+
+        public async Task<SubItemDto> CreateAsync(CreateSubItemRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request.SubItemType))
+                throw new ArgumentException("SubItemType is required", nameof(request.SubItemType));
+            if (string.IsNullOrWhiteSpace(request.Name))
+                throw new ArgumentException("Name is required", nameof(request.Name));
+
+            // Upload ảnh lên Cloudinary và lấy URL (nếu có ảnh)
+            string? imageUrl = null;
+            if (request.ImageUrl != null)
             {
-                var itemExists = await _subRepo.RoomItemExistsAsync(roomItemId);
-                if (!itemExists)
-                    throw new InvalidOperationException($"RoomItem {roomItemId} not found in catalog.");
+                var cloudinaryConfig = _configuration.GetSection("Cloudinary");
 
-                var placedSomewhereElse = await _subRepo.IsRoomItemPlacedSomewhereAsync(roomItemId);
-                if (placedSomewhereElse)
-                    throw new InvalidOperationException("RoomItem is placed, but NOT in this Room. Check roomId.");
+                var account = new Account(
+                    cloudinaryConfig["CloudName"],
+                    cloudinaryConfig["ApiKey"],
+                    cloudinaryConfig["ApiSecret"]
+                );
 
-                throw new InvalidOperationException("RoomItem is not placed in this Room.");
-            }
+                var cloudinary = new Cloudinary(account);
 
-            var result = new List<SubItem>();
-
-            foreach (var req in list)
-            {
-                // chỉ dùng để validate, không gán vào entity
-                var effectiveHouseId = req.HouseId ?? houseId;
-                var effectiveFloorId = req.FloorId ?? floorId;
-
-                // TODO: chỗ này nếu bạn muốn validate thì làm tại đây
-                // if (effectiveHouseId == null) throw ...
-                // if (effectiveFloorId == null) throw ...
-
-                if (req.SubItemId.HasValue)
+                using (var stream = request.ImageUrl.OpenReadStream())
                 {
-                    // UPDATE
-                    var sub = await _subRepo.GetSubItemAsync(
-                        req.SubItemId.Value, roomId, roomItemId);
-
-                    if (sub == null)
-                        throw new InvalidOperationException("SubItem not found under this placement.");
-
-                    if (!string.IsNullOrWhiteSpace(req.Name))
-                        sub.Name = req.Name.Trim();
-                    if (req.SortOrder.HasValue)
-                        sub.SortOrder = req.SortOrder.Value;
-                    if (req.ImageUri != null)
-                        sub.ImageUri = req.ImageUri;
-
-                    // NEW: update type nếu FE gửi
-                    if (!string.IsNullOrWhiteSpace(req.SubItemType))
-                        sub.SubItemType = req.SubItemType!.Trim();
-
-                    sub.UpdatedAt = DateTime.UtcNow;
-                    result.Add(sub);
-                }
-                else
-                {
-                    // CREATE
-                    var sub = new SubItem
+                    var uploadParams = new ImageUploadParams
                     {
-                        SubItemId = Guid.NewGuid(),
-                        RoomId = roomId,
-                        RoomItemId = roomItemId,
-                        Name = (req.Name ?? string.Empty).Trim(),
-                        SortOrder = req.SortOrder ?? 0,
-                        ImageUri = req.ImageUri,
-                        CreatedAt = DateTime.UtcNow,
-                        SubItemType = !string.IsNullOrWhiteSpace(req.SubItemType)
-                                        ? req.SubItemType!.Trim()
-                                        : defaultSubItemType
+                        File = new FileDescription(request.ImageUrl.FileName, stream),
+                        Folder = "subitems", // Folder trên Cloudinary
+                        Transformation = new Transformation()
+                            .Width(1024).Height(1024).Crop("limit").Quality(80) // Resize và giảm chất lượng ảnh
                     };
 
-                    await _subRepo.AddSubItemAsync(sub);
-                    result.Add(sub);
+                    var uploadResult = await cloudinary.UploadAsync(uploadParams);
+
+                    if (uploadResult.StatusCode == HttpStatusCode.OK)
+                    {
+                        imageUrl = uploadResult.SecureUrl?.ToString();
+                    }
+                    else
+                    {
+                        throw new Exception($"Upload image to Cloudinary failed: {uploadResult.Error?.Message}");
+                    }
                 }
             }
 
-            await _subRepo.SaveChangesAsync();
-            return result;
+            var entity = new SubItem
+            {
+                SubItemType = request.SubItemType.Trim(),
+                Name = request.Name.Trim(),
+                ImageUrl = imageUrl,
+                SortOrder = request.SortOrder,
+                Color = request.Color,
+                Description = request.Description,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            entity = await _repo.AddAsync(entity);
+            return Map(entity);
         }
 
+        public async Task<SubItemDto?> UpdateAsync(Guid id, UpdateSubItemRequest request)
+        {
+            var entity = await _repo.GetByIdAsync(id);
+            if (entity == null) return null;
+
+            if (!string.IsNullOrWhiteSpace(request.SubItemType))
+                entity.SubItemType = request.SubItemType.Trim();
+            if (!string.IsNullOrWhiteSpace(request.Name))
+                entity.Name = request.Name.Trim();
+            if (request.ImageUrl != null)
+                entity.ImageUrl = request.ImageUrl;
+            if (request.SortOrder.HasValue)
+                entity.SortOrder = request.SortOrder;
+            if (request.Color != null)
+                entity.Color = request.Color;
+            if (request.Description != null)
+                entity.Description = request.Description;
+
+            entity.UpdatedAt = DateTime.UtcNow;
+
+            await _repo.UpdateAsync(entity);
+            return Map(entity);
+        }
+
+        public async Task<bool> DeleteAsync(Guid id)
+        {
+            var entity = await _repo.GetByIdAsync(id);
+            if (entity == null) return false;
+
+            var inUse = await _repo.IsInUseAsync(id);
+            if (inUse)
+                throw new InvalidOperationException("SubItem đang được dùng trong room, không thể xoá.");
+
+            await _repo.DeleteAsync(entity);
+            return true;
+        }
     }
+
+
 }

@@ -13,75 +13,59 @@ namespace Repo.Repository
 {
     public class RoomItemRepository : IRoomItemRepository
     {
-        private readonly HomeTrackDBContext _db;
-        public RoomItemRepository(HomeTrackDBContext db) { _db = db; }
+        private readonly HomeTrackDBContext _context;
 
-        public async Task<List<RoomItem>> AddAsync(List<RoomItem> items)
+        public RoomItemRepository(HomeTrackDBContext context)
         {
-            if (items == null || items.Count == 0)
-                throw new ArgumentException("Danh sách RoomItem không được rỗng.", nameof(items));
-
-            var now = DateTime.UtcNow;
-            foreach (var it in items)
-            {
-                if (it.CreatedAt == default)
-                    it.CreatedAt = now;
-            }
-
-            await _db.RoomItems.AddRangeAsync(items);
-            await _db.SaveChangesAsync();
-
-            return items;
+            _context = context;
         }
 
-        public async Task<RoomItem> UpdateAsync(RoomItem item)
+        public async Task<RoomItem?> GetByIdAsync(Guid id)
         {
-            var existing = await _db.RoomItems.FirstOrDefaultAsync(x => x.RoomItemId == item.RoomItemId);
-            if (existing == null) return null;
-
-            existing.Item = item.Item;
-            existing.RoomType = item.RoomType;
-            existing.DefaultX = item.DefaultX;
-            existing.DefaultY = item.DefaultY;
-            existing.UpdatedAt = DateTime.UtcNow;
-            await _db.SaveChangesAsync();
-            return existing;
+            // tracking, dùng cho cả đọc & update/delete luôn cho đơn giản
+            return await _context.RoomItems
+                .FirstOrDefaultAsync(x => x.RoomItemId == id);
         }
 
-        public async Task<bool> DeleteAsync(Guid id)
+        public async Task<List<RoomItem>> GetAllAsync()
         {
-            var entity = await _db.RoomItems.FindAsync(id);
-            if (entity == null) return false;
-            _db.RoomItems.Remove(entity);
-            await _db.SaveChangesAsync();
-            return true;
-        }
-
-        public Task<RoomItem> GetByIdAsync(Guid id)
-        {
-            return _db.RoomItems.AsNoTracking().FirstOrDefaultAsync(x => x.RoomItemId == id);
-        }
-
-        public Task<List<RoomItem>> ListAllAsync()
-        {
-            return _db.RoomItems.AsNoTracking().OrderBy(x => x.Item).ToListAsync();
-        }
-
-        // List theo Room: map sang DTO kèm X/Y của placement
-        public Task<List<RoomItemListItemDto>> ListInRoomAsync(Guid roomId)
-        {
-            return _db.RoomItemInRooms
-                .Where(p => p.RoomId == roomId)
-                .Select(p => new RoomItemListItemDto
-                {
-                    Id = p.RoomItemId,
-                    RoomType = p.RoomItem.RoomType,
-                    Name = p.RoomItem.Item,
-                    X = p.X,
-                    Y = p.Y
-                })
+            return await _context.RoomItems
                 .AsNoTracking()
+                .OrderBy(x => x.Item)
                 .ToListAsync();
         }
+
+        public async Task<RoomItem> AddAsync(RoomItem item)
+        {
+            _context.RoomItems.Add(item);
+            await _context.SaveChangesAsync();
+            return item;
+        }
+
+        public async Task UpdateAsync(RoomItem item)
+        {
+            _context.RoomItems.Update(item);
+            await _context.SaveChangesAsync();
+        }
+
+        public async Task DeleteAsync(RoomItem item)
+        {
+            _context.RoomItems.Remove(item);
+            await _context.SaveChangesAsync();
+        }
+
+        public async Task<bool> ExistsAsync(Guid id)
+        {
+            return await _context.RoomItems.AnyAsync(x => x.RoomItemId == id);
+        }
+
+        // NEW
+        public async Task<bool> IsInUseAsync(Guid id)
+        {
+            return await _context.RoomItemInRooms
+                .AnyAsync(rir => rir.RoomItemId == id);
+        }
     }
+
+
 }

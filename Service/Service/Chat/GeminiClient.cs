@@ -1,5 +1,6 @@
 ﻿using BusinessObject.DTO.Chat;
 using BusinessObject.DTO.RoomItem;
+using BusinessObject.DTO.RoomItemInRoom;
 using Microsoft.Extensions.Options;
 using Service.IService.IChat;
 using System;
@@ -25,6 +26,7 @@ namespace Service.Service.Chat
             _opt = opt.Value;
         }
 
+        #region Generate thường (không dùng tool)
         public async Task<string> GenerateAsync(string? systemPrompt, string userText, CancellationToken ct)
         {
             var apiKey = !string.IsNullOrWhiteSpace(_opt.ApiKey)
@@ -54,17 +56,17 @@ namespace Service.Service.Chat
             // 3) URL thử theo thứ tự: v1 -> v1beta
             var urls = new[]
             {
-        $"{baseV1}/models/{_opt.Model}:generateContent?key={apiKey}",
-        $"{baseV1beta}/models/{_opt.Model}:generateContent?key={apiKey}"
-    };
+                $"{baseV1}/models/{_opt.Model}:generateContent?key={apiKey}",
+                $"{baseV1beta}/models/{_opt.Model}:generateContent?key={apiKey}"
+            };
 
             // 4) Payload
             var payload = new
             {
                 contents = new[]
                 {
-            new { role = "user", parts = new[] { new { text = combined } } }
-        }
+                    new { role = "user", parts = new[] { new { text = combined } } }
+                }
             };
             var payloadJson = JsonSerializer.Serialize(payload, _json);
 
@@ -85,12 +87,6 @@ namespace Service.Service.Chat
                     if (!doc.RootElement.TryGetProperty("candidates", out var cands) || cands.GetArrayLength() == 0)
                         return string.Empty;
 
-                    /*var sb = new StringBuilder();
-                    var parts = cands[0].GetProperty("content").GetProperty("parts");
-                    foreach (var p in parts.EnumerateArray())
-                        if (p.TryGetProperty("text", out var t)) sb.Append(t.GetString());
-                    return sb.ToString();*/
-
                     var sb = new StringBuilder();
                     var parts = cands[0].GetProperty("content").GetProperty("parts");
                     foreach (var p in parts.EnumerateArray())
@@ -106,31 +102,30 @@ namespace Service.Service.Chat
                             );
                         }
                     }
-                    // Xóa khoảng trắng thừa và cắt đầu/cuối
-                    var oneLine = System.Text.RegularExpressions.Regex.Replace(sb.ToString(), @"\s+", " ").Trim();
+                    var oneLine = System.Text.RegularExpressions.Regex
+                        .Replace(sb.ToString(), @"\s+", " ")
+                        .Trim();
                     return oneLine;
-
                 }
 
-                // Nếu là 404 -> thử URL kế tiếp (v1beta). Lỗi khác -> ném ngay kèm URL và body để debug
                 if ((int)res.StatusCode != 404)
                     throw new InvalidOperationException($"Gemini error {(int)res.StatusCode} (url={tryUrl}): {body}");
 
-                // Console.WriteLine để bạn nhìn rõ
                 Console.WriteLine($"[Gemini WARN] 404 on {tryUrl}: {body}");
             }
 
-            // Cả v1 và v1beta đều 404
             throw new InvalidOperationException(
                 $"Gemini 404 on both v1 and v1beta for model '{_opt.Model}'. " +
                 "Please list your available models with /diag/gemini-models and set Gemini:Model accordingly.");
         }
+        #endregion
 
+        #region Tool-mode mock (arrange)
         public Task<LlmResponse> RunWithToolsAsync(
-        string systemPrompt,
-        string userMessage,
-        IEnumerable<object> toolSchemas,
-        CancellationToken ct = default)
+            string systemPrompt,
+            string userMessage,
+            IEnumerable<object> toolSchemas,
+            CancellationToken ct = default)
         {
             _lastUserMessage = userMessage ?? string.Empty;
 
@@ -145,26 +140,28 @@ namespace Service.Service.Chat
                 });
             }
 
+            // Lần đầu: yêu cầu gọi tool get_items_in_room
             var args = JsonDocument.Parse("{\"roomId\":\"00000000-0000-0000-0000-000000000000\"}").RootElement;
             return Task.FromResult(new LlmResponse
             {
                 Message = null,
                 ToolCalls = new List<LlmToolCall> {
-                new LlmToolCall { Name = "get_items_in_room", Arguments = args }
-            }
+                    new LlmToolCall { Name = "get_items_in_room", Arguments = args }
+                }
             });
         }
 
         public Task<LlmResponse> ContinueWithToolResultAsync(
-    string systemPrompt,
-    IEnumerable<object> toolSchemas,
-    string toolName,
-    object toolResult,
-    CancellationToken ct = default)
+            string systemPrompt,
+            IEnumerable<object> toolSchemas,
+            string toolName,
+            object toolResult,
+            CancellationToken ct = default)
         {
             if (toolName == "get_items_in_room")
             {
-                var items = JsonSerializer.Deserialize<List<RoomItemInRoomDto>>(
+                // 🔧 SỬA Ở ĐÂY: dùng DTO riêng cho arrange, không dùng RoomItemInRoomDto nữa
+                var items = JsonSerializer.Deserialize<List<RoomItemInRoomArrangeDto>>(
                     JsonSerializer.Serialize(toolResult)) ?? new();
 
                 string Normalize(string s) => s.ToLowerInvariant()
@@ -180,7 +177,7 @@ namespace Service.Service.Chat
 
                 var query = Normalize(_lastUserMessage ?? string.Empty);
 
-                // Ưu tiên match đúng tên trong câu; sau đó “máy ảnh/camera”; rồi fallback item đầu.
+                // Ưu tiên match theo SubName/Name
                 var target = items.FirstOrDefault(i =>
                 {
                     var n = Normalize(i.SubName ?? i.Name ?? "");
@@ -202,16 +199,16 @@ namespace Service.Service.Chat
                     });
                 }
 
-                // Tính vị trí mới theo grid, tránh trùng toạ độ với vật khác.
+                // Tính vị trí mới theo grid, tránh trùng với các vật khác
                 var others = items.Where(i => i.RoomItemId != target.RoomItemId).ToList();
 
                 (decimal newX, decimal newY) = PickNonOverlappingPosition(
-                    preferredX: (target.X ?? 0m) + 20m,   // nudge nhẹ sang phải nếu đã có X
-                    preferredY: target.Y ?? 40m,         // nếu rỗng thì bắt đầu 40
+                    preferredX: (target.X ?? 0m) + 20m,
+                    preferredY: target.Y ?? 40m,
                     existing: others,
-                    step: 40m,                      // bước lưới
-                    startX: 20m,                      // lề trái
-                    maxX: 800m                      // biên phải “ảo”
+                    step: 40m,
+                    startX: 20m,
+                    maxX: 800m
                 );
 
                 var updArgs = new
@@ -227,14 +224,15 @@ namespace Service.Service.Chat
                 {
                     Message = null,
                     ToolCalls = new List<LlmToolCall>
-            {
-                new LlmToolCall { Name = "update_item_position", Arguments = argsElem }
-            }
+                    {
+                        new LlmToolCall { Name = "update_item_position", Arguments = argsElem }
+                    }
                 });
             }
 
             if (toolName == "update_item_position")
             {
+                // Sau khi DB đã update, trả message cuối cho user
                 return Task.FromResult(new LlmResponse
                 {
                     Message = "(mock) Đã sắp xếp lại vị trí đồ vật cho phù hợp.",
@@ -249,15 +247,15 @@ namespace Service.Service.Chat
             });
         }
 
+        // 🔧 SỬA KIỂU Ở ĐÂY: dùng DTO Arrange riêng
         private static (decimal x, decimal y) PickNonOverlappingPosition(
-    decimal preferredX,
-    decimal preferredY,
-    List<RoomItemInRoomDto> existing,
-    decimal step = 40m,
-    decimal startX = 20m,
-    decimal maxX = 800m)
+            decimal preferredX,
+            decimal preferredY,
+            List<RoomItemInRoomArrangeDto> existing,
+            decimal step = 40m,
+            decimal startX = 20m,
+            decimal maxX = 800m)
         {
-            // Toạ độ đã chiếm (so sánh theo grid điểm)
             var used = new HashSet<string>(
                 existing.Select(i => $"{(i.X ?? 0m):0.####}|{(i.Y ?? 0m):0.####}"));
 
@@ -278,10 +276,27 @@ namespace Service.Service.Chat
                 }
             }
 
-            // fallback an toàn (gần như không bao giờ tới)
+            // fallback an toàn
             return (preferredX, preferredY);
         }
+        #endregion
 
+        #region DTO nội bộ cho arrange
+        /// <summary>
+        /// DTO dùng riêng trong GeminiClient để arrange đồ trong phòng.
+        /// Phải map đúng với JSON mà repo GetItemsInRoomAsync trả về.
+        /// </summary>
+        private sealed class RoomItemInRoomArrangeDto
+        {
+            public Guid RoomItemInRoomId { get; set; }
+            public Guid RoomItemId { get; set; }
+
+            public decimal? X { get; set; }
+            public decimal? Y { get; set; }
+
+            public string? Name { get; set; }
+            public string? SubName { get; set; }
+        }
+        #endregion
     }
 }
-

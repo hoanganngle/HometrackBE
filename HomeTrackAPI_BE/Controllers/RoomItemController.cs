@@ -7,72 +7,82 @@ using Service.IService;
 namespace HomeTrackAPI_BE.Controllers
 {
     [ApiController]
-    [Route("api/room-items")]
-    public class RoomItemsController : ControllerBase
+    [Route("api/[controller]")]
+    public class RoomItemController : ControllerBase
     {
-        private readonly IRoomItemService _svc;
-        public RoomItemsController(IRoomItemService svc) { _svc = svc; }
+        private readonly IRoomItemService _roomItemService;
 
+        public RoomItemController(IRoomItemService roomItemService)
+        {
+            _roomItemService = roomItemService;
+        }
+
+        // GET api/roomitems
+        [HttpGet]
+        public async Task<IActionResult> GetAll()
+        {
+            var list = await _roomItemService.GetAllAsync();
+            return Ok(list);
+        }
+
+        // GET api/roomitems/{id}
+        [HttpGet("{id:guid}")]
+        public async Task<IActionResult> GetById(Guid id)
+        {
+            var item = await _roomItemService.GetByIdAsync(id);
+            if (item == null) return NotFound();
+            return Ok(item);
+        }
+
+        // POST api/roomitems
         [HttpPost]
-        public async Task<IActionResult> Create([FromBody] List<AddRoomItemRequest> reqs)
+        public async Task<IActionResult> Create([FromBody] CreateRoomItemRequest request)
+        {
+            if (!ModelState.IsValid) return BadRequest(ModelState);
+
+            var item = await _roomItemService.CreateAsync(request);
+            return CreatedAtAction(nameof(GetById), new { id = item.RoomItemId }, item);
+        }
+
+        [HttpPost("bulk")]
+        public async Task<IActionResult> CreateList([FromBody] List<CreateRoomItemRequest> reqs)
         {
             if (reqs == null || reqs.Count == 0)
                 return BadRequest("Danh sách item không được rỗng.");
 
-            // gọi service để tạo hàng loạt
-            var created = await _svc.CreateAsync(reqs);
+            var created = await _roomItemService.CreateManyAsync(reqs);
 
-            // nếu bạn muốn trả về danh sách item vừa tạo
             return Ok(created);
         }
 
-
-
-
-        // GET /api/room-items/{id}
-        [HttpGet("{id:guid}")]
-        public async Task<ActionResult<RoomItemListItemDto>> GetById(Guid id)
-        {
-            var entity = await _svc.GetAsync(id);
-            if (entity == null) return NotFound();
-            return new RoomItemListItemDto
-            {
-                Id = entity.RoomItemId,
-                RoomType = entity.RoomType,
-                Name = entity.Item,
-                X = entity.DefaultX,
-                Y = entity.DefaultY
-            };
-        }
-
-        // GET /api/room-items  (catalog) 
-        // GET /api/room-items?roomId=...  (list theo Room, X/Y lấy từ placement)
-        [HttpGet]
-        public async Task<ActionResult<IEnumerable<RoomItemListItemDto>>> List([FromQuery] Guid? roomId)
-        {
-            if (roomId.HasValue)
-                return await _svc.ListInRoomAsync(roomId.Value);
-
-            return await _svc.ListCatalogAsync();
-        }
-
-        // PUT /api/room-items/{id}
+        // PUT api/roomitems/{id}
         [HttpPut("{id:guid}")]
-        public async Task<IActionResult> Update(Guid id, [FromBody] UpdateRoomItemRequest req)
+        public async Task<IActionResult> Update(Guid id, [FromBody] UpdateRoomItemRequest request)
         {
-            var updated = await _svc.UpdateAsync(id, req);
+            if (!ModelState.IsValid) return BadRequest(ModelState);
+
+            var updated = await _roomItemService.UpdateAsync(id, request);
             if (updated == null) return NotFound();
-            return NoContent();
+
+            return Ok(updated);
         }
 
-        // DELETE /api/room-items/{id}
+        // DELETE api/roomitems/{id}
         [HttpDelete("{id:guid}")]
         public async Task<IActionResult> Delete(Guid id)
         {
-            var ok = await _svc.DeleteAsync(id);
-            if (!ok) return NotFound();
-            return NoContent();
+            try
+            {
+                var ok = await _roomItemService.DeleteAsync(id);
+                if (!ok) return NotFound();
+                return NoContent();
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
         }
     }
+
 
 }

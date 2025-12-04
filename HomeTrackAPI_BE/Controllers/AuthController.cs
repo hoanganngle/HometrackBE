@@ -23,6 +23,22 @@ namespace HomeTrackAPI_BE.Controllers
             _emailService = emailService;
         }
 
+        [HttpGet("Get All User")]
+        public async Task<ActionResult<List<UserDto>>> GetUsers()
+        {
+            var users = await _service.GetAllUsersAsync();
+            return Ok(users);
+        }
+
+        [HttpGet("get-by-userid/{id:guid}")]
+        public async Task<ActionResult<UserDto>> GetUserById(Guid id)
+        {
+            var userId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? Guid.Empty.ToString());
+
+            var userDto = await _service.GetUserByIdAsync(id);
+            return Ok(userDto);
+        }
+
         [HttpGet("get-info-user")]
         [Authorize]
         public async Task<IActionResult> GetUserById()

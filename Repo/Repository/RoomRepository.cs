@@ -19,34 +19,29 @@ namespace Repo.Repository
             _context = context;
         }
 
-        public async Task<IEnumerable<Room>> GetByFloorIdAsync(Guid floorId)
-        {
-            var rooms = await _context.Rooms
-                .Where(r => r.FloorId == floorId)
-                .Include(r => r.Floor)                  // lấy thông tin tầng chứa phòng
-                .Include(r => r.RoomItemPlacements)        // lấy danh sách vật phẩm trong room
-                    .ThenInclude(ri => ri.RoomItem)     // lấy chi tiết vật phẩm gốc
-                .AsSplitQuery()                         // tránh join nặng
-                .AsNoTracking()
-                .ToListAsync();
-
-            return rooms ?? new List<Room>();
-        }
-
-
-        public async Task<Room?> GetByIdAsync(Guid id)
+        public async Task<Room?> GetByIdAsync(Guid roomId)
         {
             return await _context.Rooms
-                .Include(r => r.Floor) // lấy thông tin tầng chứa phòng
-                .Include(r => r.RoomItemPlacements)   // lấy danh sách các item gắn trong room
-                    .ThenInclude(ri => ri.RoomItem) // lấy thông tin RoomItem gốc
-                .AsSplitQuery() // tránh join nặng khi có nhiều item
-                .AsNoTracking()
-                .FirstOrDefaultAsync(r => r.RoomId == id);
+                .FirstOrDefaultAsync(r => r.RoomId == roomId);
         }
 
+        public async Task<List<Room>> GetByFloorAsync(Guid floorId)
+        {
+            return await _context.Rooms
+                .AsNoTracking()
+                .Where(r => r.FloorId == floorId)
+                .OrderBy(r => r.Name)
+                .ToListAsync();
+        }
 
-
+        public async Task<List<Room>> GetByHouseAsync(Guid houseId)
+        {
+            return await _context.Rooms
+                .AsNoTracking()
+                .Where(r => r.Floor != null && r.Floor.HouseId == houseId)
+                .OrderBy(r => r.Name)
+                .ToListAsync();
+        }
 
         public async Task<Room> AddAsync(Room room)
         {
@@ -55,27 +50,46 @@ namespace Repo.Repository
             return room;
         }
 
-        public async Task<Room?> UpdateAsync(Room room)
+        public async Task UpdateAsync(Room room)
         {
-            var existing = await _context.Rooms.FindAsync(room.RoomId);
-            if (existing == null) return null;
-
-            existing.Name = room.Name;
-            existing.Type = room.Type;
-            existing.UpdatedAt = DateTime.UtcNow;
-
+            _context.Rooms.Update(room);
             await _context.SaveChangesAsync();
-            return existing;
         }
 
-        public async Task<bool> DeleteAsync(Guid id)
+        public async Task DeleteAsync(Room room)
         {
-            var room = await _context.Rooms.FindAsync(id);
-            if (room == null) return false;
-
             _context.Rooms.Remove(room);
             await _context.SaveChangesAsync();
-            return true;
         }
+
+        public async Task<bool> ExistsAsync(Guid roomId)
+        {
+            return await _context.Rooms.AnyAsync(r => r.RoomId == roomId);
+        }
+
+        // NEW
+        public async Task<bool> FloorExistsAsync(Guid floorId)
+        {
+            return await _context.Floors.AnyAsync(f => f.FloorId == floorId);
+        }
+
+        // OPTIONAL: nếu dùng rule không cho xoá khi còn RoomItemInRoom
+        public async Task<bool> IsInUseAsync(Guid roomId)
+        {
+            return await _context.RoomItemInRooms
+                .AnyAsync(rir => rir.RoomId == roomId);
+        }
+
+        public async Task<Guid?> GetDefaultRoomForUserAsync(Guid userId, CancellationToken ct)
+        {
+            var room = await _context.Rooms
+                .Where(r => r.Floor.House.UserId == userId)
+                .OrderBy(r => r.CreatedAt)
+                .FirstOrDefaultAsync(ct);
+
+            return room?.RoomId;
+        }
+
     }
+
 }

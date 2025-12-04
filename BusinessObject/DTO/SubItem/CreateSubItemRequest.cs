@@ -1,0 +1,19 @@
+﻿using Microsoft.AspNetCore.Http;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace BusinessObject.DTO.SubItem
+{
+    public class CreateSubItemRequest
+    {
+        public string SubItemType { get; set; } = default!;
+        public string Name { get; set; } = default!;
+        public FormFile? ImageUrl { get; set; }
+        public int? SortOrder { get; set; }
+        public string? Color { get; set; }
+        public string? Description { get; set; }
+    }
+}

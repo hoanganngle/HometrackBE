@@ -1,4 +1,5 @@
 ﻿using BusinessObject.DTO.RoomItem;
+using BusinessObject.DTO.SubItem;
 using BusinessObject.Models;
 using System;
 using System.Collections.Generic;
@@ -10,15 +11,12 @@ namespace Service.IService
 {
     public interface ISubItemService
     {
-        Task<List<object>> ListInPlacementAsync(Guid roomId, Guid roomItemId);
-        Task<List<SubItem>> CreateOrLinkAsync(
-    Guid roomId,
-    Guid roomItemId,
-    List<LinkOrCreateSubItemDto> list,
-    Guid? houseId,
-    Guid? floorId,
-    string? defaultSubItemType // NEW
-);
+        Task<List<SubItemDto>> GetAllAsync(string? subItemType = null);
+        Task<SubItemDto?> GetByIdAsync(Guid id);
+        Task<SubItemDto> CreateAsync(CreateSubItemRequest request);
+        Task<SubItemDto?> UpdateAsync(Guid id, UpdateSubItemRequest request);
+        Task<bool> DeleteAsync(Guid id);
     }
+
 
 }

@@ -50,9 +50,17 @@ namespace Repo.Repository
         }
         public async Task<User> GetUserByUserID(Guid? userId)
         {
+            if (!userId.HasValue)
+            {
+                return null; 
+            }
+
             return await _context.Users
-                .FirstOrDefaultAsync(a => a.UserId == userId);
+                .Include(u => u.Houses)   // Include thêm House
+                .FirstOrDefaultAsync(u => u.UserId == userId);
         }
+
+
 
         public async Task SetPremiumOffAsync(IEnumerable<Guid> userIds)
         {
@@ -65,7 +73,13 @@ namespace Repo.Repository
             await _context.SaveChangesAsync();
         }
 
-       
+        public async Task<List<User>> GetAllAsync()
+        {
+            // Include Role để lấy luôn thông tin Role
+            return await _context.Users
+                .Include(u => u.Role)
+                .ToListAsync();
+        }
     }
 
 }

@@ -26,8 +26,7 @@ namespace DataAccess.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasDefaultValueSql("NEWID()");
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("ChatSessionId")
                         .HasColumnType("uniqueidentifier");
@@ -58,8 +57,7 @@ namespace DataAccess.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasDefaultValueSql("NEWID()");
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -108,10 +106,7 @@ namespace DataAccess.Migrations
 
                     b.HasIndex("HouseId");
 
-                    b.HasIndex("HouseId", "Level")
-                        .IsUnique();
-
-                    b.ToTable("Floor", (string)null);
+                    b.ToTable("Floor");
                 });
 
             modelBuilder.Entity("BusinessObject.Models.House", b =>
@@ -120,6 +115,9 @@ namespace DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
                         .HasDefaultValueSql("NEWID()");
+
+                    b.Property<string>("Address")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -463,22 +461,20 @@ namespace DataAccess.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)");
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Type")
                         .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
+                        .HasColumnType("nvarchar(max)");
 
-                    b.Property<DateTime?>("UpdatedAt")
+                    b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime2");
 
                     b.HasKey("RoomId");
 
                     b.HasIndex("FloorId");
 
-                    b.ToTable("Room", (string)null);
+                    b.ToTable("Room");
                 });
 
             modelBuilder.Entity("BusinessObject.Models.RoomItem", b =>
@@ -491,44 +487,34 @@ namespace DataAccess.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<decimal?>("DefaultX")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
+                    b.Property<float?>("DefaultX")
+                        .HasColumnType("real");
 
-                    b.Property<decimal?>("DefaultY")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
+                    b.Property<float?>("DefaultY")
+                        .HasColumnType("real");
 
                     b.Property<string>("Item")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("RoomType")
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("SubName")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(max)");
 
-                    b.Property<DateTime?>("UpdatedAt")
+                    b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime2");
 
                     b.HasKey("RoomItemId");
 
-                    b.HasIndex("Item");
-
-                    b.ToTable("RoomItem", (string)null);
+                    b.ToTable("RoomItem");
                 });
 
             modelBuilder.Entity("BusinessObject.Models.RoomItemInRoom", b =>
                 {
-                    b.Property<Guid>("RoomId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<Guid>("RoomItemId")
+                    b.Property<Guid>("RoomItemInRoomId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
                         .HasDefaultValueSql("NEWID()");
@@ -536,69 +522,185 @@ namespace DataAccess.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<DateTime?>("UpdatedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<decimal?>("X")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
-
-                    b.Property<decimal?>("Y")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
-
-                    b.HasKey("RoomId", "RoomItemId");
-
-                    b.HasIndex("RoomItemId");
-
-                    b.ToTable("RoomItemInRooms", (string)null);
-                });
-
-            modelBuilder.Entity("BusinessObject.Models.SubItem", b =>
-                {
-                    b.Property<Guid>("SubItemId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("ImageUri")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
                     b.Property<Guid>("RoomId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("RoomItemId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<int>("SortOrder")
-                        .HasColumnType("int");
-
-                    b.Property<string>("SubItemType")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<DateTime?>("UpdatedAt")
+                    b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<string>("color")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<float?>("X")
+                        .HasColumnType("real");
 
-                    b.Property<string>("description")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<float?>("Y")
+                        .HasColumnType("real");
 
-                    b.HasKey("SubItemId");
+                    b.HasKey("RoomItemInRoomId");
 
                     b.HasIndex("RoomItemId");
 
-                    b.HasIndex("RoomId", "RoomItemId");
+                    b.HasIndex("RoomId", "RoomItemId")
+                        .IsUnique();
+
+                    b.ToTable("RoomItemInRooms");
+                });
+
+            modelBuilder.Entity("BusinessObject.Models.RoomItemPart", b =>
+                {
+                    b.Property<Guid>("RoomItemPartId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("NEWID()");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<float?>("MaxSubItem")
+                        .HasColumnType("real");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("RoomItemId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("RoomItemType")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SubName")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("RoomItemPartId");
+
+                    b.HasIndex("RoomItemId");
+
+                    b.ToTable("RoomItemParts");
+                });
+
+            modelBuilder.Entity("BusinessObject.Models.RoomItemPartInRoom", b =>
+                {
+                    b.Property<Guid>("RoomItemPartInRoomId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("NEWID()");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("RoomItemInRoomId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("RoomItemPartId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("State")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SubName")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("RoomItemPartInRoomId");
+
+                    b.HasIndex("RoomItemPartId");
+
+                    b.HasIndex("RoomItemInRoomId", "RoomItemPartId")
+                        .IsUnique();
+
+                    b.ToTable("RoomItemPartInRooms");
+                });
+
+            modelBuilder.Entity("BusinessObject.Models.SubItem", b =>
+                {
+                    b.Property<Guid>("SubItemId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("NEWID()");
+
+                    b.Property<string>("Color")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ImageUrl")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<float?>("SortOrder")
+                        .HasColumnType("real");
+
+                    b.Property<string>("SubItemType")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("SubItemId");
 
                     b.ToTable("SubItem");
+                });
+
+            modelBuilder.Entity("BusinessObject.Models.SubItemInRoom", b =>
+                {
+                    b.Property<Guid>("SubItemInRoomId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("NEWID()");
+
+                    b.Property<string>("Color")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ImageUrl")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("RoomItemPartInRoomId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("State")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("SubItemId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("SubItemInRoomId");
+
+                    b.HasIndex("SubItemId");
+
+                    b.HasIndex("RoomItemPartInRoomId", "SubItemId")
+                        .IsUnique();
+
+                    b.ToTable("SubItemsInRoom");
                 });
 
             modelBuilder.Entity("BusinessObject.Models.Subscription", b =>
@@ -866,13 +968,13 @@ namespace DataAccess.Migrations
             modelBuilder.Entity("BusinessObject.Models.RoomItemInRoom", b =>
                 {
                     b.HasOne("BusinessObject.Models.Room", "Room")
-                        .WithMany("RoomItemPlacements")
+                        .WithMany("RoomItemInRooms")
                         .HasForeignKey("RoomId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.HasOne("BusinessObject.Models.RoomItem", "RoomItem")
-                        .WithMany("RoomPlacements")
+                        .WithMany("InRooms")
                         .HasForeignKey("RoomItemId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
@@ -882,21 +984,53 @@ namespace DataAccess.Migrations
                     b.Navigation("RoomItem");
                 });
 
-            modelBuilder.Entity("BusinessObject.Models.SubItem", b =>
+            modelBuilder.Entity("BusinessObject.Models.RoomItemPart", b =>
                 {
-                    b.HasOne("BusinessObject.Models.RoomItem", null)
-                        .WithMany("SubItems")
+                    b.HasOne("BusinessObject.Models.RoomItem", "RoomItem")
+                        .WithMany("Parts")
                         .HasForeignKey("RoomItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("RoomItem");
+                });
+
+            modelBuilder.Entity("BusinessObject.Models.RoomItemPartInRoom", b =>
+                {
+                    b.HasOne("BusinessObject.Models.RoomItemInRoom", "RoomItemInRoom")
+                        .WithMany("PartsInRoom")
+                        .HasForeignKey("RoomItemInRoomId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("BusinessObject.Models.RoomItemInRoom", "Placement")
-                        .WithMany("SubItems")
-                        .HasForeignKey("RoomId", "RoomItemId")
+                    b.HasOne("BusinessObject.Models.RoomItemPart", "RoomItemPart")
+                        .WithMany("PartInRooms")
+                        .HasForeignKey("RoomItemPartId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("RoomItemInRoom");
+
+                    b.Navigation("RoomItemPart");
+                });
+
+            modelBuilder.Entity("BusinessObject.Models.SubItemInRoom", b =>
+                {
+                    b.HasOne("BusinessObject.Models.RoomItemPartInRoom", "RoomItemPartInRoom")
+                        .WithMany("SubItemsInRoom")
+                        .HasForeignKey("RoomItemPartInRoomId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("Placement");
+                    b.HasOne("BusinessObject.Models.SubItem", "SubItem")
+                        .WithMany("SubItemsInRoom")
+                        .HasForeignKey("SubItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("RoomItemPartInRoom");
+
+                    b.Navigation("SubItem");
                 });
 
             modelBuilder.Entity("BusinessObject.Models.Subscription", b =>
@@ -971,19 +1105,34 @@ namespace DataAccess.Migrations
 
             modelBuilder.Entity("BusinessObject.Models.Room", b =>
                 {
-                    b.Navigation("RoomItemPlacements");
+                    b.Navigation("RoomItemInRooms");
                 });
 
             modelBuilder.Entity("BusinessObject.Models.RoomItem", b =>
                 {
-                    b.Navigation("RoomPlacements");
+                    b.Navigation("InRooms");
 
-                    b.Navigation("SubItems");
+                    b.Navigation("Parts");
                 });
 
             modelBuilder.Entity("BusinessObject.Models.RoomItemInRoom", b =>
                 {
-                    b.Navigation("SubItems");
+                    b.Navigation("PartsInRoom");
+                });
+
+            modelBuilder.Entity("BusinessObject.Models.RoomItemPart", b =>
+                {
+                    b.Navigation("PartInRooms");
+                });
+
+            modelBuilder.Entity("BusinessObject.Models.RoomItemPartInRoom", b =>
+                {
+                    b.Navigation("SubItemsInRoom");
+                });
+
+            modelBuilder.Entity("BusinessObject.Models.SubItem", b =>
+                {
+                    b.Navigation("SubItemsInRoom");
                 });
 
             modelBuilder.Entity("BusinessObject.Models.Subscription", b =>

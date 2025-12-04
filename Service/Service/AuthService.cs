@@ -1,5 +1,6 @@
 ﻿using BusinessObject.DTO.Auth;
 using BusinessObject.DTO.Email;
+using BusinessObject.DTO.House;
 using BusinessObject.Models;
 using Org.BouncyCastle.Ocsp;
 using Repo.IRepository;
@@ -144,11 +145,44 @@ namespace Service.Service
             return await _roleRepository.GetAllAsync();
         }
 
-        public async Task<User> GetUserByIdAsync(Guid userId)
+        public async Task<UserDto> GetUserByIdAsync(Guid userId)
         {
+            // Lấy thông tin người dùng từ repository
             var user = await _usersRepository.GetUserByUserID(userId);
-            return user;
+
+            // Nếu không tìm thấy người dùng, trả về null hoặc bạn có thể ném một exception
+            if (user == null)
+            {
+                return null;
+            }
+
+            var userDto = new UserDto
+            {
+                UserId = user.UserId,
+                Username = user.Username,
+                Email = user.Email,
+                RoleId = user.RoleId,
+                PictureProfile = user.PictureProfile,
+                DateOfBirth = user.DateOfBirth,
+                Phone = user.Phone,
+                Status = user.Status,
+                IsPremium = user.IsPremium,
+                IsEmailVerified = user.IsEmailVerified,
+                Houses = user.Houses.Select(house => new HouseResponseDto
+                {
+                    HouseId = house.HouseId,
+                    UserId = house.UserId,
+                    Name = house.Name,
+                    CreatedAt = house.CreatedAt,
+                    UpdatedAt = house.UpdatedAt,
+                    Image = house.Image,
+                    Address = house.Address,
+                }).ToList() // Ánh xạ danh sách Houses thành HouseResponseDto
+            };
+
+            return userDto;
         }
+
 
         public async Task<bool> SetStatusAsync(Guid userId, CancellationToken ct = default)
         {
@@ -169,6 +203,27 @@ namespace Service.Service
             await _usersRepository.SaveChangesAsync();
             return true;
         }
+        public async Task<List<UserDto>> GetAllUsersAsync()
+        {
+            var users = await _usersRepository.GetAllAsync();
 
+            // Map entity -> DTO
+            var result = users.Select(u => new UserDto
+            {
+                UserId = u.UserId,
+                Username = u.Username,
+                Email = u.Email,
+                RoleId = u.RoleId,
+                RoleName = u.Role != null ? u.Role.RoleName : null, // giả sử Role có property Name
+                PictureProfile = u.PictureProfile,
+                DateOfBirth = u.DateOfBirth,
+                Phone = u.Phone,
+                Status = u.Status,
+                IsPremium = u.IsPremium,
+                IsEmailVerified = u.IsEmailVerified
+            }).ToList();
+
+            return result;
+        }
     }
 }

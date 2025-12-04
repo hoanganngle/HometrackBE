@@ -9,17 +9,17 @@ namespace BusinessObject.Models
 {
     public class RoomItemInRoom
     {
+        public Guid RoomItemInRoomId { get; set; }
         public Guid RoomId { get; set; }
-        public Room Room { get; set; } = default!;
         public Guid RoomItemId { get; set; }
-        public RoomItem RoomItem { get; set; } = default!;
-        public decimal? X { get; set; } = 0;
-        public decimal? Y { get; set; } = 0;
-        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-        public DateTime? UpdatedAt { get; set; }
+        public float? X { get; set; }
+        public float? Y { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public DateTime UpdatedAt { get; set; }
 
-        // NEW: SubItems theo mỗi “bản đặt” trong phòng
-        public ICollection<SubItem> SubItems { get; set; } = new List<SubItem>();
+        public Room Room { get; set; } = default!;
+        public RoomItem RoomItem { get; set; } = default!;
+        public ICollection<RoomItemPartInRoom> PartsInRoom { get; set; } = new List<RoomItemPartInRoom>();
     }
 
 }

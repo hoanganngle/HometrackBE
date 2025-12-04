@@ -39,7 +39,7 @@ namespace HomeTrackAPI_BE.Controllers
         }
 
         [HttpPost("create")]
-        public async Task<IActionResult> Create([FromBody] HouseRequestDto dto)
+        public async Task<IActionResult> Create([FromForm] HouseRequestDto dto)
         {
             var userIdStr = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (!Guid.TryParse(userIdStr, out var userId) || userId == Guid.Empty)
@@ -50,7 +50,7 @@ namespace HomeTrackAPI_BE.Controllers
         }
 
         [HttpPut("{id}")]
-        public async Task<IActionResult> Update(Guid id, [FromBody] HouseRequestDto dto)
+        public async Task<IActionResult> Update(Guid id, [FromForm] HouseRequestDto dto)
         {
             var result = await _houseService.UpdateAsync(id, dto);
             if (result == null) return NotFound();

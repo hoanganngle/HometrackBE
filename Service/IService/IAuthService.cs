@@ -13,9 +13,9 @@ namespace Service.IService
         Task<ApiResult<UserResponse>> RegisterAsync(RegisterRequest req);
         Task<ApiResult<LoginResult>> LoginAsync(LoginRequest req);
         Task<IEnumerable<Role>> GetAllRolesAsync();
-        Task<User> GetUserByIdAsync(Guid userId);
+        Task<UserDto> GetUserByIdAsync(Guid userId);
         Task AddAsync(Role role);
-
+        Task<List<UserDto>> GetAllUsersAsync();
         Task<bool> SetStatusAsync(Guid userId, CancellationToken ct = default);
     }
 }

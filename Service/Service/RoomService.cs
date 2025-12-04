@@ -1,6 +1,6 @@
 ﻿using BusinessObject.DTO.Room;
-using BusinessObject.DTO.RoomItem;
 using BusinessObject.Models;
+using DataAccess;
 using Repo.IRepository;
 using Service.IService;
 using System;
@@ -13,158 +13,90 @@ namespace Service.Service
 {
     public class RoomService : IRoomService
     {
-        private readonly IRoomRepository _repo;
-        private static readonly string[] ValidRoomTypes =
-            { "Bedroom", "LivingRoom", "Kitchen", "Bathroom", "Office", "Storage" };
+        private readonly IRoomRepository _roomRepo;
 
-        public RoomService(IRoomRepository repo)
+        public RoomService(IRoomRepository roomRepo)
         {
-            _repo = repo;
+            _roomRepo = roomRepo;
         }
 
-        public async Task<IEnumerable<RoomDto>> GetByFloorIdAsync(Guid floorId)
+        private static RoomDto MapToDto(Room r) => new RoomDto
         {
-            var rooms = await _repo.GetByFloorIdAsync(floorId);
-            if (rooms == null || !rooms.Any())
-                return new List<RoomDto>();
+            RoomId = r.RoomId,
+            FloorId = r.FloorId,
+            Name = r.Name,
+            Type = r.Type
+        };
 
-            return rooms.Select(r => new RoomDto
+        public async Task<RoomDto?> GetByIdAsync(Guid roomId)
+        {
+            var room = await _roomRepo.GetByIdAsync(roomId);
+            return room == null ? null : MapToDto(room);
+        }
+
+        public async Task<List<RoomDto>> GetByFloorAsync(Guid floorId)
+        {
+            var rooms = await _roomRepo.GetByFloorAsync(floorId);
+            return rooms.Select(MapToDto).ToList();
+        }
+
+        public async Task<List<RoomDto>> GetByHouseAsync(Guid houseId)
+        {
+            var rooms = await _roomRepo.GetByHouseAsync(houseId);
+            return rooms.Select(MapToDto).ToList();
+        }
+
+        public async Task<RoomDto> CreateAsync(CreateRoomRequest request)
+        {
+            // validate Floor tồn tại -> hỏi repo
+            var floorExists = await _roomRepo.FloorExistsAsync(request.FloorId);
+            if (!floorExists)
             {
-                RoomId = r.RoomId,
-                FloorId = r.FloorId,
-                Name = r.Name,
-                Type = r.Type,
-                CreatedAt = r.CreatedAt,
-                UpdatedAt = r.UpdatedAt,
-
-                // ✅ Map danh sách vật phẩm trong phòng
-                Items = (r.RoomItemPlacements ?? Enumerable.Empty<RoomItemInRoom>())
-                    .Select(ri => new RoomItemInRoomDto
-                    {
-                        RoomId = ri.RoomId,
-                        RoomItemId = ri.RoomItemId,
-                        
-                        X = ri.X,
-                        Y = ri.Y,
-
-                        // ✅ Danh sách RoomItem con
-                        ListItem = ri.RoomItem == null
-                            ? new List<RoomItemDto>()
-                            : new List<RoomItemDto>
-                            {
-                        new RoomItemDto
-                        {
-                            RoomItemId = ri.RoomItem.RoomItemId,
-                            Item = ri.RoomItem.Item,
-                            SubName = ri.RoomItem.SubName,
-                            RoomType = ri.RoomItem.RoomType,
-                            DefaultX = ri.RoomItem.DefaultX,
-                            DefaultY = ri.RoomItem.DefaultY
-                        }
-                            }
-                    })
-                    .ToList()
-            })
-            .ToList();
-        }
-
-
-        public async Task<RoomDto?> GetByIdAsync(Guid id)
-        {
-            var room = await _repo.GetByIdAsync(id);
-            if (room == null)
-                return null;
-
-            return new RoomDto
-            {
-                RoomId = room.RoomId,
-                FloorId = room.FloorId,
-                Name = room.Name,
-                Type = room.Type,
-                CreatedAt = room.CreatedAt,
-                UpdatedAt = room.UpdatedAt,
-
-                // ✅ Map danh sách vật phẩm trong phòng
-                Items = (room.RoomItemPlacements ?? Enumerable.Empty<RoomItemInRoom>())
-                    .Select(ri => new RoomItemInRoomDto
-                    {
-                        RoomItemId = ri.RoomItemId,
-                        RoomId = ri.RoomId,
-                        
-                        X = ri.X,
-                        Y = ri.Y,
-
-                        // ✅ Thêm danh sách RoomItem con (ListItem)
-                        ListItem = ri.RoomItem == null
-                            ? new List<RoomItemDto>()
-                            : new List<RoomItemDto>
-                            {
-                        new RoomItemDto
-                        {
-                            RoomItemId = ri.RoomItem.RoomItemId,
-                            Item = ri.RoomItem.Item,
-                            SubName = ri.RoomItem.SubName,
-                            RoomType = ri.RoomItem.RoomType,
-                            DefaultX = ri.RoomItem.DefaultX,
-                            DefaultY = ri.RoomItem.DefaultY
-                        }
-                            }
-                    })
-                    .ToList()
-            };
-        }
-
-
-        public async Task<RoomDto?> AddAsync(AddRoomDto dto)
-        {
-            if (!ValidRoomTypes.Contains(dto.Type))
-                throw new ArgumentException($"Invalid room type: {dto.Type}. Valid types: {string.Join(", ", ValidRoomTypes)}");
+                throw new ArgumentException("Floor not found", nameof(request.FloorId));
+            }
 
             var room = new Room
             {
-                FloorId = dto.FloorId,
-                Name = dto.Name,
-                Type = dto.Type,
+                FloorId = request.FloorId,
+                Name = request.Name.Trim(),
+                Type = request.Type,
                 CreatedAt = DateTime.UtcNow
             };
 
-            var created = await _repo.AddAsync(room);
-            return new RoomDto
-            {
-                RoomId = created.RoomId,
-                FloorId = created.FloorId,
-                Name = created.Name,
-                Type = created.Type,
-                CreatedAt = created.CreatedAt
-            };
+            room = await _roomRepo.AddAsync(room);
+            return MapToDto(room);
         }
 
-        public async Task<RoomDto?> UpdateAsync(Guid id, UpdateRoomDto dto)
+        public async Task<RoomDto?> UpdateAsync(Guid roomId, UpdateRoomRequest request)
         {
-            if (!ValidRoomTypes.Contains(dto.Type))
-                throw new ArgumentException($"Invalid room type: {dto.Type}. Valid types: {string.Join(", ", ValidRoomTypes)}");
+            var room = await _roomRepo.GetByIdAsync(roomId);
+            if (room == null) return null;
 
-            var existing = await _repo.GetByIdAsync(id);
-            if (existing == null) return null;
+            if (!string.IsNullOrWhiteSpace(request.Name))
+                room.Name = request.Name.Trim();
 
-            existing.Name = dto.Name;
-            existing.Type = dto.Type;
-            existing.UpdatedAt = DateTime.UtcNow;
+            if (request.Type != null)
+                room.Type = request.Type;
 
-            var updated = await _repo.UpdateAsync(existing);
-            if (updated == null) return null;
+            room.UpdatedAt = DateTime.UtcNow;
 
-            return new RoomDto
-            {
-                RoomId = updated.RoomId,
-                FloorId = updated.FloorId,
-                Name = updated.Name,
-                Type = updated.Type,
-                CreatedAt = updated.CreatedAt,
-                UpdatedAt = updated.UpdatedAt
-            };
+            await _roomRepo.UpdateAsync(room);
+            return MapToDto(room);
         }
 
-        public async Task<bool> DeleteAsync(Guid id) => await _repo.DeleteAsync(id);
+        public async Task<bool> DeleteAsync(Guid roomId)
+        {
+            var room = await _roomRepo.GetByIdAsync(roomId);
+            if (room == null) return false;
+
+            // Nếu muốn cứng hơn:
+            // var inUse = await _roomRepo.IsInUseAsync(roomId);
+            // if (inUse)
+            //     throw new InvalidOperationException("Room đang có RoomItem, không thể xoá.");
+
+            await _roomRepo.DeleteAsync(room);
+            return true;
+        }
     }
+
 }

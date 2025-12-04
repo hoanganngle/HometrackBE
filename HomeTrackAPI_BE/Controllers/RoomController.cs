@@ -6,114 +6,81 @@ using Service.IService;
 
 namespace HomeTrackAPI_BE.Controllers
 {
-    [Route("api/[controller]")]
     [ApiController]
+    [Route("api/[controller]")]
     public class RoomController : ControllerBase
     {
-        private readonly IRoomService _service;
+        private readonly IRoomService _roomService;
 
-        private readonly IRoomItemService _roomItemService;
-        private readonly IRoomPlacementService _roomPlacementService;
-        private readonly ISubItemService _subItemService;
-
-        public RoomController(
-            IRoomService service,
-            IRoomItemService roomItemService,
-            IRoomPlacementService roomPlacementService,
-            ISubItemService subItemService   
-        )
+        public RoomController(IRoomService roomService)
         {
-            _service = service;
-            _roomItemService = roomItemService;
-            _roomPlacementService = roomPlacementService;
-            _subItemService = subItemService;
+            _roomService = roomService;
         }
 
-
-        [HttpGet("floor/{floorId}")]
-        public async Task<IActionResult> GetByFloorId(Guid floorId)
-        {
-            var result = await _service.GetByFloorIdAsync(floorId);
-            return Ok(result);
-        }
-
-        [HttpGet("{id}")]
+        // GET api/rooms/{id}
+        [HttpGet("{id:guid}")]
         public async Task<IActionResult> GetById(Guid id)
         {
-            var room = await _service.GetByIdAsync(id);
-            if (room == null) return NotFound("Room not found");
+            var room = await _roomService.GetByIdAsync(id);
+            if (room == null) return NotFound();
             return Ok(room);
         }
 
+        // GET api/rooms/by-floor/{floorId}
+        [HttpGet("by-floor/{floorId:guid}")]
+        public async Task<IActionResult> GetByFloor(Guid floorId)
+        {
+            var rooms = await _roomService.GetByFloorAsync(floorId);
+            return Ok(rooms);
+        }
+
+        // GET api/rooms/by-house/{houseId}
+        [HttpGet("by-house/{houseId:guid}")]
+        public async Task<IActionResult> GetByHouse(Guid houseId)
+        {
+            var rooms = await _roomService.GetByHouseAsync(houseId);
+            return Ok(rooms);
+        }
+
+        // POST api/rooms
         [HttpPost]
-        public async Task<IActionResult> Add([FromBody] AddRoomDto dto)
+        public async Task<IActionResult> Create([FromBody] CreateRoomRequest request)
         {
+            if (!ModelState.IsValid) return BadRequest(ModelState);
+
             try
             {
-                var room = await _service.AddAsync(dto);
-                return CreatedAtAction(nameof(GetById), new { id = room.RoomId }, room);
+                var room = await _roomService.CreateAsync(request);
+                return CreatedAtAction(nameof(GetById),
+                    new { id = room.RoomId }, room);
             }
-            catch (ArgumentException ex)
+            catch (ArgumentException ex) when (ex.ParamName == "FloorId" || ex.ParamName == "request.FloorId")
             {
-                return BadRequest(ex.Message);
+                return BadRequest(new { message = ex.Message });
             }
         }
 
-        [HttpPut("{id}")]
-        public async Task<IActionResult> Update(Guid id, [FromBody] UpdateRoomDto dto)
+        // PUT api/rooms/{id}
+        [HttpPut("{id:guid}")]
+        public async Task<IActionResult> Update(Guid id, [FromBody] UpdateRoomRequest request)
         {
-            try
-            {
-                var room = await _service.UpdateAsync(id, dto);
-                if (room == null) return NotFound("Room not found");
-                return Ok(room);
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
+            if (!ModelState.IsValid) return BadRequest(ModelState);
+
+            var room = await _roomService.UpdateAsync(id, request);
+            if (room == null) return NotFound();
+
+            return Ok(room);
         }
 
-        [HttpDelete("{id}")]
+        // DELETE api/rooms/{id}
+        [HttpDelete("{id:guid}")]
         public async Task<IActionResult> Delete(Guid id)
         {
-            var success = await _service.DeleteAsync(id);
-            if (!success) return NotFound("Room not found");
+            var deleted = await _roomService.DeleteAsync(id);
+            if (!deleted) return NotFound();
+
             return NoContent();
         }
-
-        [HttpGet("{roomId:guid}/items")]
-        public async Task<IActionResult> GetItemsInRoom(Guid roomId)
-        {
-            var items = await _roomItemService.ListInRoomAsync(roomId);
-            return Ok(items);
-        }
-
-        [HttpPost("{roomId:guid}/items")]
-        public async Task<IActionResult> AddItemsToRoom(Guid roomId, [FromBody] UpsertRoomItemsRequest req)
-        {
-            await _roomPlacementService.UpsertAsync(roomId, req);
-
-            // lấy lại list để trả về
-            var items = await _roomPlacementService.ListAsync(roomId);
-            return Ok(items); 
-        }
-
-
-        [HttpPut("{roomId:guid}/items")]
-        public async Task<IActionResult> UpsertItemsInRoom(Guid roomId, [FromBody] UpsertRoomItemsRequest req)
-        {
-            await _roomPlacementService.UpsertAsync(roomId, req);
-            return NoContent();
-        }
-
-        [HttpDelete("{roomId:guid}/items")]
-        public async Task<IActionResult> RemoveItemsFromRoom(Guid roomId, [FromBody] RemoveRoomItemsRequest req)
-        {
-            await _roomPlacementService.RemoveAsync(roomId, req);
-            return NoContent();
-        }
-
-        
     }
+
 }

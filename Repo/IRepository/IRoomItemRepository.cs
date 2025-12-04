@@ -10,12 +10,16 @@ namespace Repo.IRepository
 {
     public interface IRoomItemRepository
     {
-        Task<List<RoomItem>> AddAsync(List<RoomItem> items);
-        Task<RoomItem> UpdateAsync(RoomItem item);
-        Task<bool> DeleteAsync(Guid id);
-        Task<RoomItem> GetByIdAsync(Guid id);
-        Task<List<RoomItem>> ListAllAsync();
+        Task<RoomItem?> GetByIdAsync(Guid id);
+        Task<List<RoomItem>> GetAllAsync();
+        Task<RoomItem> AddAsync(RoomItem item);
+        Task UpdateAsync(RoomItem item);
+        Task DeleteAsync(RoomItem item);
+        Task<bool> ExistsAsync(Guid id);
 
-        Task<List<RoomItemListItemDto>> ListInRoomAsync(Guid roomId);
+        // NEW: kiểm tra RoomItem đang được dùng trong Room hay không
+        Task<bool> IsInUseAsync(Guid id);
     }
+
+
 }

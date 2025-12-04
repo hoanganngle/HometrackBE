@@ -11,24 +11,15 @@ namespace BusinessObject.Models
     [Table("Room")]
     public class Room
     {
-        [Key]
-        public Guid RoomId { get; set; } = Guid.NewGuid();
-
-        [Required, ForeignKey(nameof(Floor))]
+        public Guid RoomId { get; set; }
         public Guid FloorId { get; set; }
-        public Floor Floor { get; set; }
-
-        [Required, StringLength(255)]
-        public string Name { get; set; }
-
-        [Required, StringLength(50)]
-        public string Type { get; set; }
-
-        // n–n với RoomItem qua bảng nối (đặt tên rõ nghĩa)
-        public ICollection<RoomItemInRoom> RoomItemPlacements { get; set; } = new List<RoomItemInRoom>();
-
+        public string Name { get; set; } = default!;
+        public string Type { get; set; } = default!;
         public DateTime CreatedAt { get; set; }
-        public DateTime? UpdatedAt { get; set; }
+        public DateTime UpdatedAt { get; set; }
+
+        public Floor Floor { get; set; } = default!;
+        public ICollection<RoomItemInRoom> RoomItemInRooms { get; set; } = new List<RoomItemInRoom>();
     }
 
 }

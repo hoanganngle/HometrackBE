@@ -9,10 +9,12 @@ namespace Service.IService
 {
     public interface IRoomService
     {
-        Task<IEnumerable<RoomDto>> GetByFloorIdAsync(Guid floorId);
-        Task<RoomDto?> GetByIdAsync(Guid id);
-        Task<RoomDto?> AddAsync(AddRoomDto dto);
-        Task<RoomDto?> UpdateAsync(Guid id, UpdateRoomDto dto);
-        Task<bool> DeleteAsync(Guid id);
+        Task<RoomDto?> GetByIdAsync(Guid roomId);
+        Task<List<RoomDto>> GetByFloorAsync(Guid floorId);
+        Task<List<RoomDto>> GetByHouseAsync(Guid houseId);
+        Task<RoomDto> CreateAsync(CreateRoomRequest request);
+        Task<RoomDto?> UpdateAsync(Guid roomId, UpdateRoomRequest request);
+        Task<bool> DeleteAsync(Guid roomId);
     }
+
 }

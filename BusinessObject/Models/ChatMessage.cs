@@ -16,7 +16,6 @@ namespace BusinessObject.Models
         public string UserId { get; set; }   // ai gửi
         public string Role { get; set; }     // "user" | "assistant" | "system"
         public string Content { get; set; }
-
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     }
 

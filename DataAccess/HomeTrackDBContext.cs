@@ -24,12 +24,9 @@ namespace DataAccess
             }
         }
 
-        // DbSet hiện có
         public DbSet<User> Users { get; set; }
         public DbSet<Role> Roles { get; set; }
         public DbSet<OTPEmail> OTPEmails { get; set; }
-
-        // DbSet billing (8 bảng)
         public DbSet<Plan> Plans => Set<Plan>();
         public DbSet<PlanPrice> PlanPrices => Set<PlanPrice>();
         public DbSet<Subscription> Subscriptions => Set<Subscription>();
@@ -42,8 +39,12 @@ namespace DataAccess
         public DbSet<Floor> Floors => Set<Floor>();
         public DbSet<Room> Rooms => Set<Room>();
         public DbSet<RoomItem> RoomItems => Set<RoomItem>();
+        public DbSet<RoomItemPart> RoomItemParts => Set<RoomItemPart>();
         public DbSet<RoomItemInRoom> RoomItemInRooms => Set<RoomItemInRoom>();
+        public DbSet<RoomItemPartInRoom> RoomItemPartInRooms => Set<RoomItemPartInRoom>();
         public DbSet<SubItem> SubItems => Set<SubItem>();
+        public DbSet<SubItemInRoom> SubItemsInRoom => Set<SubItemInRoom>();
+
         public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
         public DbSet<ChatSession> ChatSessions => Set<ChatSession>();
 
@@ -53,13 +54,20 @@ namespace DataAccess
             modelBuilder.Entity<Role>().ToTable("Role");
             modelBuilder.Entity<OTPEmail>().ToTable("OTPEmail");
 
-            // GUID mặc định
+            // ====== Default GUID ======
             modelBuilder.Entity<User>().Property(u => u.UserId).HasDefaultValueSql("NEWID()");
             modelBuilder.Entity<OTPEmail>().Property(x => x.Id).HasDefaultValueSql("NEWID()");
-            modelBuilder.Entity<ChatMessage>().Property(x => x.Id).HasDefaultValueSql("NEWID()");
-            modelBuilder.Entity<ChatSession>().Property(x => x.Id).HasDefaultValueSql("NEWID()");
+            modelBuilder.Entity<House>().Property(x => x.HouseId).HasDefaultValueSql("NEWID()");
+            modelBuilder.Entity<Floor>().Property(x => x.FloorId).HasDefaultValueSql("NEWID()");
+            modelBuilder.Entity<Room>().Property(x => x.RoomId).HasDefaultValueSql("NEWID()");
+            modelBuilder.Entity<RoomItem>().Property(x => x.RoomItemId).HasDefaultValueSql("NEWID()");
+            modelBuilder.Entity<RoomItemPart>().Property(x => x.RoomItemPartId).HasDefaultValueSql("NEWID()");
+            modelBuilder.Entity<RoomItemInRoom>().Property(x => x.RoomItemInRoomId).HasDefaultValueSql("NEWID()");
+            modelBuilder.Entity<RoomItemPartInRoom>().Property(x => x.RoomItemPartInRoomId).HasDefaultValueSql("NEWID()");
+            modelBuilder.Entity<SubItem>().Property(x => x.SubItemId).HasDefaultValueSql("NEWID()");
+            modelBuilder.Entity<SubItemInRoom>().Property(x => x.SubItemInRoomId).HasDefaultValueSql("NEWID()");
 
-            // Quan hệ User-Role (đã có)
+            // ====== User - Role ======
             modelBuilder.Entity<User>()
                 .HasOne(u => u.Role)
                 .WithMany(r => r.Users)
@@ -114,14 +122,12 @@ namespace DataAccess
                  .HasForeignKey(x => x.PlanId)
                  .OnDelete(DeleteBehavior.Restrict);
 
-                // FK tới User (bạn có UserId trong entity)
                 e.HasOne<User>()
                  .WithMany()
                  .HasForeignKey(x => x.UserId)
                  .OnDelete(DeleteBehavior.Restrict);
 
                 e.HasIndex(x => new { x.UserId, x.Status, x.CurrentPeriodEnd });
-
             });
 
             // ===== Orders =====
@@ -152,7 +158,6 @@ namespace DataAccess
 
                 e.HasIndex(x => new { x.UserId, x.CreatedAt });
             });
-
 
             // ===== PaymentTransactions =====
             modelBuilder.Entity<PaymentTransaction>(e =>
@@ -204,7 +209,6 @@ namespace DataAccess
                 e.Property(x => x.TaxVnd).IsRequired();
                 e.Property(x => x.TotalVnd).IsRequired();
 
-                // FK tới User (người mua)
                 e.HasOne<User>()
                  .WithMany()
                  .HasForeignKey(x => x.UserId)
@@ -230,11 +234,11 @@ namespace DataAccess
                 e.HasIndex(x => x.ProviderTransactionId);
             });
 
+            // ===== House - Floor - Room =====
             modelBuilder.Entity<House>(e =>
             {
                 e.ToTable("House");
                 e.HasKey(x => x.HouseId);
-                e.Property(x => x.HouseId).HasDefaultValueSql("NEWID()");
                 e.Property(x => x.Name).HasMaxLength(255).IsRequired();
 
                 e.HasOne(x => x.User)
@@ -245,102 +249,73 @@ namespace DataAccess
                 e.HasIndex(x => x.UserId);
             });
 
-            // --- Floor ---
-            modelBuilder.Entity<Floor>(e =>
-            {
-                e.ToTable("Floor");
-                e.HasKey(x => x.FloorId);
-                e.Property(x => x.FloorId).HasDefaultValueSql("NEWID()");
-                e.Property(x => x.Name).HasMaxLength(255).IsRequired();
+            modelBuilder.Entity<Floor>()
+                .HasOne(f => f.House)
+                .WithMany(h => h.Floors)
+                .HasForeignKey(f => f.HouseId);
 
-                e.HasOne(x => x.House)
-                    .WithMany(h => h.Floors)
-                    .HasForeignKey(x => x.HouseId)
-                    .OnDelete(DeleteBehavior.Cascade);
+            modelBuilder.Entity<Room>()
+                .HasOne(r => r.Floor)
+                .WithMany(f => f.Rooms)
+                .HasForeignKey(r => r.FloorId);
 
-                // mỗi tầng duy nhất trong cùng 1 house
-                e.HasIndex(x => new { x.HouseId, x.Level }).IsUnique();
-                e.HasIndex(x => x.HouseId);
-            });
+            // ===== RoomItem (template) - RoomItemPart (template) =====
+            modelBuilder.Entity<RoomItemPart>()
+                .HasOne(p => p.RoomItem)
+                .WithMany(i => i.Parts)
+                .HasForeignKey(p => p.RoomItemId)
+                .OnDelete(DeleteBehavior.Restrict);   // chặn xoá RoomItem khi còn Part
 
-            // --- Room ---
-            modelBuilder.Entity<Room>(e =>
-            {
-                e.ToTable("Room");
-                e.HasKey(x => x.RoomId);
-                e.Property(x => x.RoomId).HasDefaultValueSql("NEWID()");
-                e.Property(x => x.Name).HasMaxLength(255).IsRequired();
-                e.Property(x => x.Type).HasMaxLength(50).IsRequired();
+            // ===== RoomItemInRoom (instance) - Room & RoomItem =====
+            modelBuilder.Entity<RoomItemInRoom>()
+                .HasOne(rir => rir.Room)
+                .WithMany(r => r.RoomItemInRooms)
+                .HasForeignKey(rir => rir.RoomId);
 
-                e.HasOne(x => x.Floor)
-                    .WithMany(f => f.Rooms)
-                    .HasForeignKey(x => x.FloorId)
-                    .OnDelete(DeleteBehavior.Cascade);
+            modelBuilder.Entity<RoomItemInRoom>()
+                .HasOne(rir => rir.RoomItem)
+                .WithMany(ri => ri.InRooms)
+                .HasForeignKey(rir => rir.RoomItemId)
+                .OnDelete(DeleteBehavior.Restrict);   // chặn xoá RoomItem khi đang dùng trong Room
 
-                e.HasIndex(x => x.FloorId);
-            });
+            modelBuilder.Entity<RoomItemInRoom>()
+                .HasIndex(r => new { r.RoomId, r.RoomItemId })
+                .IsUnique();
 
-            // --- RoomItem ---
-            modelBuilder.Entity<RoomItem>(e =>
-            {
-                e.ToTable("RoomItem");
-                e.HasKey(x => x.RoomItemId);
-                e.Property(x => x.RoomItemId).HasDefaultValueSql("NEWID()");
-                e.Property(x => x.Item).HasMaxLength(100).IsRequired();
+            // ===== RoomItemPartInRoom (instance per RoomItemInRoom) =====
+            modelBuilder.Entity<RoomItemPartInRoom>()
+                .HasOne(pir => pir.RoomItemInRoom)
+                .WithMany(rir => rir.PartsInRoom)
+                .HasForeignKey(pir => pir.RoomItemInRoomId);
+            // Cascade mặc định: xoá RoomItemInRoom thì xoá luôn các PartInRoom
 
-                // THÊM DÒNG NÀY
-                e.Property(x => x.SubName).HasMaxLength(200);
+            modelBuilder.Entity<RoomItemPartInRoom>()
+                .HasOne(pir => pir.RoomItemPart)
+                .WithMany(p => p.PartInRooms)
+                .HasForeignKey(pir => pir.RoomItemPartId)
+                .OnDelete(DeleteBehavior.Restrict);   // chặn xoá template Part khi còn instance
 
-                e.Property(x => x.RoomType).HasMaxLength(50);
-                e.HasIndex(x => x.Item);
+            modelBuilder.Entity<RoomItemPartInRoom>()
+                .HasIndex(pir => new { pir.RoomItemInRoomId, pir.RoomItemPartId })
+                .IsUnique();
 
-            });
-
-            // RoomItemInRooms (n–n Room <-> RoomItem)
-            modelBuilder.Entity<RoomItemInRoom>(e =>
-            {
-                e.ToTable("RoomItemInRooms");
-                e.Property(x => x.RoomItemId).HasDefaultValueSql("NEWID()");
-                e.HasKey(x => new { x.RoomId, x.RoomItemId });
-
-                e.HasOne(x => x.Room)
-                 .WithMany(r => r.RoomItemPlacements)
-                 .HasForeignKey(x => x.RoomId)
-                 .OnDelete(DeleteBehavior.Cascade);     
-
-                e.HasOne(x => x.RoomItem)
-                 .WithMany(ri => ri.RoomPlacements)
-                 .HasForeignKey(x => x.RoomItemId)
-                 .OnDelete(DeleteBehavior.Restrict);    
-            });
-
+            // ===== SubItem (template) - SubItemInRoom (instance) =====
             modelBuilder.Entity<SubItem>()
-            .HasOne(s => s.Placement)
-            .WithMany(p => p.SubItems)
-            .HasForeignKey(s => new { s.RoomId, s.RoomItemId })
-            .OnDelete(DeleteBehavior.Cascade);
+                .HasMany(s => s.SubItemsInRoom)
+                .WithOne(sir => sir.SubItem)
+                .HasForeignKey(sir => sir.SubItemId)
+                .OnDelete(DeleteBehavior.Restrict);   // không cho xoá template khi đang dùng
 
-            modelBuilder.Entity<RoomItem>()
-        .Property(x => x.DefaultX)
-        .HasPrecision(18, 2);   // hoặc .HasColumnType("decimal(18,2)");
+            modelBuilder.Entity<SubItemInRoom>()
+                .HasOne(sir => sir.RoomItemPartInRoom)
+                .WithMany(pir => pir.SubItemsInRoom)
+                .HasForeignKey(sir => sir.RoomItemPartInRoomId);
+            // Cascade mặc định: xoá PartInRoom thì xoá SubItemInRoom
 
-            modelBuilder.Entity<RoomItem>()
-                .Property(x => x.DefaultY)
-                .HasPrecision(18, 2);
-
-            // RoomItemInRoom (placement)
-            modelBuilder.Entity<RoomItemInRoom>()
-                .Property(x => x.X)
-                .HasPrecision(18, 2);
-
-            modelBuilder.Entity<RoomItemInRoom>()
-                .Property(x => x.Y)
-                .HasPrecision(18, 2);
-
-            modelBuilder.Entity<ChatSession>()
-            .HasMany(s => s.Messages)
-            .WithOne(m => m.ChatSession)
-            .HasForeignKey(m => m.ChatSessionId);
+            modelBuilder.Entity<SubItemInRoom>()
+                .HasIndex(sir => new { sir.RoomItemPartInRoomId, sir.SubItemId })
+                .IsUnique();
         }
+
     }
 }

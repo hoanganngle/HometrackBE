@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace BusinessObject.DTO.Chat
 {
-   public class UpdatePosArgs
+    public class UpdatePosArgs
     {
         public string roomId { get; set; } = "";
         public string roomItemId { get; set; } = "";
