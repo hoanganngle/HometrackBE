@@ -20,12 +20,14 @@ namespace Service.Service
         private readonly IRoleRepository _roleRepository;
         private readonly JwtService _jwtService;
         private readonly IEmailService _mailService;
-        public AuthService(IUserRepository users, IRoleRepository roleRepository, JwtService jwtService, IEmailService emailService)
+        private readonly ISubscriptionRepository _subscriptionRepository;
+        public AuthService(IUserRepository users, IRoleRepository roleRepository, JwtService jwtService, IEmailService emailService, ISubscriptionRepository subscriptionRepository)
         {
             _usersRepository = users;
             _roleRepository = roleRepository;
             _jwtService = jwtService;   
             _mailService = emailService;
+            _subscriptionRepository = subscriptionRepository;
         }
 
         public async Task<ApiResult<UserResponse>> RegisterAsync(RegisterRequest req)
@@ -156,6 +158,13 @@ namespace Service.Service
                 return null;
             }
 
+            var subScription = await _subscriptionRepository.GetCurrentByUserAsync(userId);
+            /*if (subScription == null)
+            {
+                return null;
+            }*/
+
+
             var userDto = new UserDto
             {
                 UserId = user.UserId,
@@ -168,6 +177,7 @@ namespace Service.Service
                 Status = user.Status,
                 IsPremium = user.IsPremium,
                 IsEmailVerified = user.IsEmailVerified,
+                PlanId = subScription?.PlanId,
                 Houses = user.Houses.Select(house => new HouseResponseDto
                 {
                     HouseId = house.HouseId,

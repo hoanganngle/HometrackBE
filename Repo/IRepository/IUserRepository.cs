@@ -20,5 +20,7 @@ namespace Repo.IRepository
         Task<User> GetUserByUserID(Guid? userId);
         Task SetPremiumOffAsync(IEnumerable<Guid> userIds);
         Task<List<User>> GetAllAsync();
+        Task UpdateAsync(User user);
+        Task<bool> ExistsByEmailAsync(string email);
     }
 }

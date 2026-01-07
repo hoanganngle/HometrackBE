@@ -12,5 +12,12 @@ namespace Service.IService
         Task<bool> SendEmailRegisterAccountAsync(string emailRequest, string subjectEmail, string fullName, string passwordUser);
         Task<bool> CheckOtpEmail(CheckOtpRequest checkOtpRequest);
         Task<bool> SendEmailAsync(SendOtpEmailRequest sendEmailRequest);
+        Task<bool> SendEmailSubscriptionAsync(
+            string emailRequest,
+            string subjectEmail,
+            string fullName,
+            string confirmLink
+        );  
+
     }
 }

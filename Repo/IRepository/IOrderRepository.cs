@@ -19,6 +19,6 @@ namespace Repo.IRepository
         Task AddAsync(Order entity);
         Task<Order?> FindRecentDuplicateAsync(Guid userId, Guid planPriceId, long amountVnd, TimeSpan window);
         Task<int> NextSequenceForTodayAsync();
-
+        Task<Order?> GetOrdersByUserIdActiveAsync(Guid userId);
     }
 }

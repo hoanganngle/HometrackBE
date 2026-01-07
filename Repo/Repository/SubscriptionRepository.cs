@@ -75,7 +75,10 @@ namespace Repo.Repository
             _db.Subscriptions.UpdateRange(subs);
             await _db.SaveChangesAsync();
         }
-
+        public Task<bool> ExistsByUserIdAsync(Guid userId)
+       => _db.Subscriptions.AnyAsync(x => x.UserId == userId);
+        public Task SaveChangesAsync()
+       => _db.SaveChangesAsync();
     }
 
 }

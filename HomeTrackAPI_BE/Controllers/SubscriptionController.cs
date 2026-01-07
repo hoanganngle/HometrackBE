@@ -1,4 +1,5 @@
 ﻿using BusinessObject.DTO.Order;
+using BusinessObject.DTO.SubScription;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Service.IService;
@@ -13,7 +14,29 @@ namespace HomeTrackAPI_BE.Controllers
         private readonly ISubscriptionService _subService;
         public SubscriptionController(ISubscriptionService subService) => _subService = subService;
 
-       
+        [HttpPost]
+        public async Task<IActionResult> Add([FromBody] AddSubscriptionRequest req)
+        {
+            var (created, subscriptionId) = await _subService.AddSubscriptionAsync(req);
+
+            if (!created)
+            {
+
+                return Ok(new
+                {
+                    message = "User đã có subscription, bỏ qua tạo mới",
+                    created = false
+                });
+            }
+
+            return Ok(new
+            {
+                message = "Tạo subscription thành công",
+                created = true,
+                subscriptionId
+            });
+        }
+
 
         [Authorize]
         [HttpPost("subcription-cancel")]
@@ -34,5 +57,26 @@ namespace HomeTrackAPI_BE.Controllers
 
             return Ok(new { message = result.Message, userId });
         }
+        [HttpPost("invite/{userId:guid}")]
+        public async Task<IActionResult> Invite([FromBody] SendSubscriptionInviteRequest request, Guid userId)
+        {
+            var ok = await _subService.SendInviteAsync(request, userId);
+
+            if (!ok)
+            {
+                return BadRequest(new
+                {
+                    message = "Gửi email thất bại: bạn không có gói premium hoặc đã quá số lần mời.",
+                    success = false
+                });
+            }
+
+            return Ok(new
+            {
+                message = "Đã gửi email mời subscription thành công",
+                success = true
+            });
+        }
+
     }
 }

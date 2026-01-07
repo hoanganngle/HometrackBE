@@ -99,5 +99,15 @@ namespace Repo.Repository
             var count = await _context.Orders.CountAsync(o => o.CreatedAt >= today && o.CreatedAt < today.AddDays(1));
             return count + 1;
         }
+
+        public async Task<Order?> GetOrdersByUserIdActiveAsync(Guid userId)
+        {
+            return await _context.Orders
+                .AsNoTracking()
+                .Where(o => o.UserId == userId && o.Status == OrderStatus.Paid)
+                .OrderByDescending(o => o.CreatedAt)
+                .FirstOrDefaultAsync();
+        }
+
     }
 }

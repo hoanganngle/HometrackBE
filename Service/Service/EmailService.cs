@@ -140,5 +140,57 @@ namespace Service.Service
                 return false;
             }
         }
+
+            public async Task<bool> SendEmailSubscriptionAsync(
+                string emailRequest,
+                string subjectEmail,
+                string fullName,
+                string confirmLink
+            )
+            {
+                try
+                {
+                    // Lấy template HTML từ appsettings
+                    var emailBody = _configuration["EmailSetting:EmailSubscription"];
+                    if (string.IsNullOrWhiteSpace(emailBody))
+                        throw new Exception("Missing EmailSetting:EmailSubscription template.");
+
+                    // Replace placeholder
+                    emailBody = emailBody.Replace("{PROJECT_NAME}", _configuration["EmailSetting:PROJECT_NAME"]);
+                    emailBody = emailBody.Replace("{FULL_NAME}", fullName);
+                    emailBody = emailBody.Replace("{EMAIL}", emailRequest);
+                    emailBody = emailBody.Replace("{CONFIRM_LINK}", confirmLink);
+                    emailBody = emailBody.Replace("{PHONE_NUMBER}", _configuration["EmailSetting:PHONE_NUMBER"]);
+                    emailBody = emailBody.Replace("{EMAIL_ADDRESS}", _configuration["EmailSetting:EMAIL_ADDRESS"]);
+
+                    var emailHost = _configuration["EmailSetting:EmailHost"];
+                    var userName = _configuration["EmailSetting:EmailUsername"];
+                    var password = _configuration["EmailSetting:EmailPassword"];
+
+                    var email = new MimeMessage();
+                    // Lưu ý: From nên là Username hoặc FromEmail, không nên là host.
+                    email.From.Add(MailboxAddress.Parse(userName));
+                    email.To.Add(MailboxAddress.Parse(emailRequest));
+                    email.Subject = subjectEmail;
+
+                    email.Body = new TextPart(TextFormat.Html)
+                    {
+                        Text = emailBody
+                    };
+
+                    using var smtp = new SmtpClient();
+                    await smtp.ConnectAsync(emailHost, 587, SecureSocketOptions.StartTls);
+                    await smtp.AuthenticateAsync(userName, password);
+                    await smtp.SendAsync(email);
+                    await smtp.DisconnectAsync(true);
+
+                    return true;
+                }
+                catch
+                {
+                    return false;
+                }
+            }
+
     }
 }

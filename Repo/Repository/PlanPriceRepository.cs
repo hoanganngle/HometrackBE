@@ -57,5 +57,39 @@ namespace Repo.Repository
             _db.PlanPrices.Update(planPrice);
             await _db.SaveChangesAsync();
         }
+
+        public Task<List<Plan>> GetAllAsync(bool? isActive = null, CancellationToken ct = default)
+        {
+            IQueryable<Plan> q = _db.Plans.AsNoTracking();
+
+            if (isActive.HasValue)
+                q = q.Where(x => x.IsActive == isActive.Value);
+
+            return q.OrderBy(x => x.Code).ToListAsync(ct);
+        }
+
+        public Task<Plan?> GetByIdAsync(Guid planId, CancellationToken ct = default)
+            => _db.Plans.FirstOrDefaultAsync(x => x.PlanId == planId, ct);
+
+        public Task<Plan?> GetByCodeAsync(string code, CancellationToken ct = default)
+            => _db.Plans.FirstOrDefaultAsync(x => x.Code == code, ct);
+
+        public async Task AddAsync(Plan plan, CancellationToken ct = default)
+        {
+            await _db.Plans.AddAsync(plan, ct);
+            await _db.SaveChangesAsync(ct);
+        }
+
+        public async Task UpdateAsync(Plan plan, CancellationToken ct = default)
+        {
+            _db.Plans.Update(plan);
+            await _db.SaveChangesAsync(ct);
+        }
+
+        public async Task DeleteAsync(Plan plan, CancellationToken ct = default)
+        {
+            _db.Plans.Remove(plan);
+            await _db.SaveChangesAsync(ct);
+        }
     }
 }

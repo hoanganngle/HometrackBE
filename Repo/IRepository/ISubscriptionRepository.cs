@@ -16,5 +16,7 @@ namespace Repo.IRepository
 
         Task<List<Subscription>> GetSubscriptionsNeedingDeactivateAsync();
         Task BulkUpdateAsync(IEnumerable<Subscription> subs);
+        Task<bool> ExistsByUserIdAsync(Guid userId);
+        Task SaveChangesAsync();
     }
 }

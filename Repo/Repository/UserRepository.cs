@@ -80,6 +80,28 @@ namespace Repo.Repository
                 .Include(u => u.Role)
                 .ToListAsync();
         }
+
+        public Task<bool> ExistsByEmailAsync(string email)
+        => _context.Users.AnyAsync(u => u.Email == email);
+
+        public async Task UpdateAsync(User user)
+        {
+            if (user == null) throw new ArgumentNullException(nameof(user));
+
+            var tracked = _context.Users.Local.FirstOrDefault(x => x.UserId == user.UserId);
+            if (tracked != null)
+            {
+                _context.Entry(tracked).CurrentValues.SetValues(user);
+            }
+            else
+            {
+                _context.Users.Attach(user);
+                _context.Entry(user).State = EntityState.Modified;
+            }
+
+            await Task.CompletedTask;
+        }
+
     }
 
 }

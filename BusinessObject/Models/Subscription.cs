@@ -21,6 +21,7 @@ namespace BusinessObject.Models
         public DateTimeOffset? CancelledAt { get; set; }
         public DateTimeOffset CreatedAt { get; set; }
         public string? LatestOrderCode { get; set; }
+        public long? CountInvite { get; set; } = 0;
 
         public ICollection<Order> Orders { get; set; } = new List<Order>();
     }

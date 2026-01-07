@@ -22,6 +22,8 @@ namespace BusinessObject.DTO.Auth
         public bool? IsPremium { get; set; }
         public bool? IsEmailVerified { get; set; }
 
+        public Guid? PlanId { get; set; }
+
         public List<HouseResponseDto> Houses { get; set; } = new List<HouseResponseDto>();
     }
 

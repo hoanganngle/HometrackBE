@@ -12,16 +12,16 @@ namespace Service.Service
 {
     public class PlanPriceService : IPlanPriceService
     {
-        private readonly IPlanPriceRepository _repository;
+        private readonly IPlanPriceRepository _repo;
 
         public PlanPriceService(IPlanPriceRepository repository)
         {
-            _repository = repository;
+            _repo = repository;
         }
 
         public async Task<IEnumerable<PlanPriceDto>> GetAllAsync()
         {
-            var data = await _repository.GetAllAsync();
+            var data = await _repo.GetAllAsync();
 
             // Nếu không có dữ liệu → trả mảng rỗng []
             if (data == null || !data.Any())
@@ -43,7 +43,7 @@ namespace Service.Service
 
         public async Task<PlanPriceDto?> GetByIdAsync(Guid id)
         {
-            var p = await _repository.GetByIdAsync(id);
+            var p = await _repo.GetByIdAsync(id);
             if (p == null)
                 throw new Exception($"PlanPrice with ID {id} not found.");
 
@@ -78,7 +78,7 @@ namespace Service.Service
                 CreateAt = vietnamNow
             };
 
-            await _repository.AddAsync(entity);
+            await _repo.AddAsync(entity);
 
             return new PlanPriceDto
             {
@@ -94,7 +94,7 @@ namespace Service.Service
 
         public async Task<PlanPriceDto?> UpdateAsync(Guid id, PlanPriceCreateUpdateDto dto)
         {
-            var existing = await _repository.GetByIdAsync(id);
+            var existing = await _repo.GetByIdAsync(id);
             if (existing == null) 
                 throw new Exception($"PlanPrice with ID {id} not found.");
 
@@ -109,7 +109,7 @@ namespace Service.Service
             existing.IsActive = dto.IsActive;
             existing.UpdateAt = vietnamNow;
 
-            await _repository.UpdateAsync(existing);
+            await _repo.UpdateAsync(existing);
 
             return new PlanPriceDto
             {
@@ -123,6 +123,78 @@ namespace Service.Service
                 UpdateAt = existing.UpdateAt
             };
         }
+
+
+        public async Task<List<PlanResponse>> GetAllAsync(bool? isActive, CancellationToken ct = default)
+        {
+            var items = await _repo.GetAllAsync(isActive, ct);
+            return items.Select(Map).ToList();
+        }
+
+        public async Task<PlanResponse?> GetByIdAsync(Guid planId, CancellationToken ct = default)
+        {
+            var plan = await _repo.GetByIdAsync(planId, ct);
+            return plan is null ? null : Map(plan);
+        }
+
+        public async Task<PlanResponse> CreateAsync(CreatePlanRequest request, CancellationToken ct = default)
+        {
+            // check unique Code (nếu bạn có unique index thì check này giúp trả lỗi đẹp hơn)
+            var existing = await _repo.GetByCodeAsync(request.Code, ct);
+            if (existing is not null)
+                throw new InvalidOperationException($"Code '{request.Code}' đã tồn tại.");
+
+            var plan = new Plan
+            {
+                Code = request.Code.Trim(),
+                Name = request.Name.Trim(),
+                Description = request.Description?.Trim(),
+                IsActive = request.IsActive
+            };
+
+            await _repo.AddAsync(plan, ct);
+            return Map(plan);
+        }
+
+        public async Task<PlanResponse> UpdateAsync(Guid planId, UpdatePlanRequest request, CancellationToken ct = default)
+        {
+            var plan = await _repo.GetByIdAsync(planId, ct)
+                       ?? throw new KeyNotFoundException("Plan không tồn tại.");
+
+            // Nếu đổi Code, check trùng
+            if (!string.Equals(plan.Code, request.Code, StringComparison.OrdinalIgnoreCase))
+            {
+                var existed = await _repo.GetByCodeAsync(request.Code, ct);
+                if (existed is not null && existed.PlanId != planId)
+                    throw new InvalidOperationException($"Code '{request.Code}' đã tồn tại.");
+            }
+
+            plan.Code = request.Code.Trim();
+            plan.Name = request.Name.Trim();
+            plan.Description = request.Description?.Trim();
+            plan.IsActive = request.IsActive;
+
+            await _repo.UpdateAsync(plan, ct);
+            return Map(plan);
+        }
+
+        public async Task<bool> DeleteAsync(Guid planId, CancellationToken ct = default)
+        {
+            var plan = await _repo.GetByIdAsync(planId, ct);
+            if (plan is null) return false;
+
+            await _repo.DeleteAsync(plan, ct);
+            return true;
+        }
+
+        private static PlanResponse Map(Plan x) => new()
+        {
+            PlanId = x.PlanId,
+            Code = x.Code,
+            Name = x.Name,
+            Description = x.Description,
+            IsActive = x.IsActive
+        };
 
 
     }
